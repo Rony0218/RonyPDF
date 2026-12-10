@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171a22" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Escanea, comprime, censura, firma y une PDF en el celular. Sin internet: tus archivos no salen del teléfono.">
+<title>RonyPDF</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./iconos/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="./iconos/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RonyPDF">
+<script type="module" src="./src/main.ts"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-izq" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-arriba" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-abajo" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-escanear" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+  <symbol id="i-compartir" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M7 11H6a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 18 11h-1"/></symbol>
+  <symbol id="i-guardar" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></symbol>
+  <symbol id="i-carpeta" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+  <symbol id="i-ojo" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></symbol>
+  <symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+  <symbol id="i-girar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></symbol>
+  <symbol id="i-papelera" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></symbol>
+  <symbol id="i-recortar" viewBox="0 0 24 24"><path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h13a2 2 0 0 1 2 2v13"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.6v.4"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17v.4"/></symbol>
+  <symbol id="i-lupa" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"/></symbol>
+  <symbol id="i-marco" viewBox="0 0 24 24"><path d="M5 5h14v14H5z" stroke-dasharray="3 2.4"/></symbol>
+  <symbol id="i-instalar" viewBox="0 0 24 24"><path d="M12 3v11M8 10l4 4 4-4M6 15v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3"/></symbol>
+</svg>
+
+<div class="app" id="app">
+
+  <!-- INICIO -->
+  <section class="pant" data-p="inicio" aria-label="Inicio">
+    <header class="barra barra-inicio">
+      <div class="marca"><img src="./iconos/icono-192.png" alt=""><span>RonyPDF</span></div>
+      <span class="chip-ok"><i class="g" style="--g:var(--g-offline)"></i><span class="larga">Sin conexión · </span>privado</span>
+    </header>
+    <div class="cuerpo">
+      <button class="aviso" id="instalar" hidden><svg class="i"><use href="#i-instalar"/></svg><span>Instala RonyPDF para abrirlo sin internet y verlo en <b>Compartir</b>. <u>Instalar</u></span></button>
+      <div class="hola"><h1>¿Qué hacemos con tu PDF?</h1></div>
+      <label class="buscador" for="q"><i class="g" style="--g:var(--g-search)"></i><input id="q" type="search" placeholder="Unir, bajar el peso, quitar la clave…" autocomplete="off" enterkeyhint="search"></label>
+      <section class="sec" id="sec-recientes" aria-label="Recientes" hidden>
+        <div class="sec-cab"><h3>Recientes</h3><button data-ir="archivos">Ver todos</button></div>
+        <div class="recientes" id="recientes"></div>
+      </section>
+      <section class="sec" aria-label="Herramientas">
+        <div class="sec-cab"><h3>Herramientas</h3></div>
+        <div class="rejilla" id="rejilla">
+          <button class="herr cat-convertir" data-herr="escanear" data-k="escanear foto fotos camara scanner digitalizar papel cedula recibo"><span class="az"><svg class="i"><use href="#i-escanear"/></svg></span><b>Escanear</b><small>Fotos a PDF, con bordes rectos</small></button>
+          <button class="herr cat-optimizar" data-herr="comprimir" data-k="comprimir peso pesa bajar reducir tamano liviano whatsapp correo grande"><span class="az"><i class="g" style="--g:var(--g-compress)"></i></span><b>Comprimir</b><small>Para mandarlo por WhatsApp</small></button>
+          <button class="herr cat-seguridad" data-herr="censurar" data-k="censurar tapar ocultar borrar cedula nit celular correo cuenta datos personales privacidad"><span class="az"><i class="g" style="--g:var(--g-redact)"></i></span><b>Censurar datos</b><small>Cédulas, NIT y celulares</small></button>
+          <button class="herr cat-ver" data-herr="firmar" data-k="firmar firma rubricar autografo dedo"><span class="az"><i class="g" style="--g:var(--g-signature)"></i></span><b>Firmar</b><small>Con el dedo, sin imprimir</small></button>
+          <button class="herr cat-organizar" data-herr="unir" data-k="unir juntar combinar pegar varios uno solo"><span class="az"><i class="g" style="--g:var(--g-merge)"></i></span><b>Unir PDF</b><small>Varios archivos en uno</small></button>
+          <button class="herr cat-seguridad" data-herr="proteger" data-k="proteger clave contrasena candado bloquear seguridad"><span class="az"><i class="g" style="--g:var(--g-protect)"></i></span><b>Proteger</b><small>Ponerle clave</small></button>
+          <button class="herr cat-organizar" data-herr="organizar" data-k="organizar ordenar girar rotar eliminar quitar paginas"><span class="az"><i class="g" style="--g:var(--g-organize)"></i></span><b>Organizar páginas</b><small>Ordena, gira y quita</small></button>
+          <button class="herr cat-seguridad" data-herr="quitar" data-k="quitar clave contrasena desbloquear abrir olvide"><span class="az"><i class="g" style="--g:var(--g-unlock)"></i></span><b>Quitar contraseña</b><small>Si ya sabes la clave</small></button>
+          <button class="herr cat-ver" data-herr="ver" data-k="ver leer abrir buscar palabra visor"><span class="az"><i class="g" style="--g:var(--g-viewer)"></i></span><b>Ver y buscar</b><small>Lee y encuentra palabras</small></button>
+          <button class="herr cat-convertir" data-herr="imagenes" data-k="imagen imagenes foto jpg png galeria convertir"><span class="az"><i class="g" style="--g:var(--g-fromimage)"></i></span><b>Imágenes a PDF</b><small>Fotos de la galería</small></button>
+        </div>
+        <p class="vacio" id="sin-res" hidden>No encontré esa herramienta. Prueba con «unir», «firmar» o «quitar clave».</p>
+      </section>
+      <p class="privado"><i class="g" style="--g:var(--g-offline)"></i>Tus archivos no salen de este celular. RonyPDF funciona sin internet.</p>
+      <p class="codigo">Software libre (AGPL-3.0). <a href="https://github.com/Rony0218/RonyPDF" target="_blank" rel="noopener">Ver el código</a></p>
+    </div>
+  </section>
+
+  <!-- ARCHIVOS -->
+  <section class="pant" data-p="archivos" aria-label="Archivos" hidden>
+    <header class="barra"><h2>Archivos</h2></header>
+    <div class="cuerpo">
+      <button class="btn-sec ancho" data-abrir="acciones"><svg class="i"><use href="#i-carpeta"/></svg>Abrir un PDF del celular</button>
+      <div class="seg" role="group" aria-label="Qué archivos ver" id="seg-ver">
+        <button data-ver="todos" aria-pressed="true">Recientes</button>
+        <button data-ver="hechos" aria-pressed="false">Hechos con RonyPDF</button>
+      </div>
+      <div class="lista" id="lista-archivos"></div>
+      <p class="vacio" id="archivos-vacio" hidden>Aquí aparecen los PDF que abras y los que hagas con RonyPDF.</p>
+      <p class="privado"><i class="g" style="--g:var(--g-offline)"></i>Esta lista vive solo en este celular.</p>
+    </div>
+  </section>
+
+  <!-- ACCIONES -->
+  <section class="pant" data-p="acciones" aria-label="Qué hacer con el PDF" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><h2>¿Qué hacemos con este PDF?</h2></header>
+    <div class="cuerpo">
+      <div class="archivo grande" data-archivo-actual></div>
+      <p class="origen" id="acc-origen" hidden><svg class="i"><use href="#i-check"/></svg><span>Recibido desde otra app. Se queda solo en este celular.</span></p>
+      <div class="lista" id="acc-lista">
+        <button class="fila-acc cat-ver" data-herr="ver"><span class="az"><i class="g" style="--g:var(--g-viewer)"></i></span><span class="txt"><b>Ver y buscar</b><small>Lee el PDF y encuentra palabras</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+        <button class="fila-acc cat-seguridad" data-herr="censurar"><span class="az"><i class="g" style="--g:var(--g-redact)"></i></span><span class="txt"><b>Censurar datos personales</b><small>Cédulas, NIT, celulares y correos</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+        <button class="fila-acc cat-optimizar" data-herr="comprimir"><span class="az"><i class="g" style="--g:var(--g-compress)"></i></span><span class="txt"><b>Comprimir para enviar</b><small>Que pese menos de 2 MB</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+        <button class="fila-acc cat-ver" data-herr="firmar"><span class="az"><i class="g" style="--g:var(--g-signature)"></i></span><span class="txt"><b>Firmar</b><small>Con el dedo, donde tú digas</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+        <button class="fila-acc cat-seguridad" data-herr="proteger" id="acc-proteger"><span class="az"><i class="g" style="--g:var(--g-protect)"></i></span><span class="txt"><b>Proteger con clave</b><small>Solo lo abre quien sepa la clave</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+        <button class="fila-acc cat-seguridad" data-herr="quitar" id="acc-quitar" hidden><span class="az"><i class="g" style="--g:var(--g-unlock)"></i></span><span class="txt"><b>Quitar la contraseña</b><small>Para abrirlo sin clave</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+        <button class="fila-acc cat-organizar" data-herr="organizar"><span class="az"><i class="g" style="--g:var(--g-organize)"></i></span><span class="txt"><b>Organizar páginas</b><small>Ordena, gira y quita</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+        <button class="fila-acc cat-organizar" data-herr="unir"><span class="az"><i class="g" style="--g:var(--g-merge)"></i></span><span class="txt"><b>Unir con otro PDF</b><small>Arma un solo archivo</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ESCANEAR -->
+  <section class="pant camara" data-p="escanear" aria-label="Escanear" hidden>
+    <div class="cam-arriba">
+      <button class="btn-ico" data-atras aria-label="Cerrar la cámara"><svg class="i"><use href="#i-cerrar"/></svg></button>
+      <button class="pild" id="cam-auto" aria-pressed="true">Captura automática</button>
+      <button class="btn-ico" id="cam-flash" aria-pressed="false" aria-label="Linterna" hidden><svg class="i"><use href="#i-rayo"/></svg></button>
+      <span class="btn-ico" id="cam-flash-hueco" aria-hidden="true"></span>
+    </div>
+    <div class="visor-cam" id="visor-cam">
+      <video id="video" playsinline muted autoplay></video>
+      <svg class="contorno" id="contorno" preserveAspectRatio="none" aria-hidden="true"><polygon points=""/></svg>
+      <span class="etiqueta-det" id="cam-etq">Buscando el documento…</span>
+      <div class="cam-error" id="cam-error" hidden>
+        <p id="cam-error-txt">No se pudo abrir la cámara.</p>
+        <button class="btn-sec" id="cam-galeria">Elegir fotos de la galería</button>
+      </div>
+      <div class="destello" id="destello"></div>
+    </div>
+    <div class="modos" role="group" aria-label="Qué vas a escanear">
+      <button data-modo="documento" aria-pressed="true">Documento</button>
+      <button data-modo="cedula" aria-pressed="false">Cédula</button>
+      <button data-modo="recibo" aria-pressed="false">Recibo</button>
+    </div>
+    <div class="cam-abajo">
+      <button class="pila-mini vacia" id="pila-mini" aria-label="Revisar las fotos"><canvas class="mini-foto"></canvas><span class="cuenta" id="cam-cuenta">0</span></button>
+      <button class="obturador" id="obturador" aria-label="Tomar foto"></button>
+      <button class="listo-cam" id="btn-listo-cam" disabled>Listo</button>
+    </div>
+  </section>
+
+  <!-- REVISAR ESCANEO -->
+  <section class="pant cat-convertir" data-p="revisar" aria-label="Revisar el escaneo" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver a la cámara"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><svg class="i"><use href="#i-escanear"/></svg></span><h2>Revisa el escaneo</h2><span class="etq" id="rev-sub">1 página</span></header>
+    <div class="cuerpo">
+      <div class="revision">
+        <div class="lamina"><canvas class="hoja-lista" id="rev-lienzo"></canvas></div>
+        <div class="herr-pag">
+          <button class="btn-sec" id="rev-girar"><svg class="i"><use href="#i-girar"/></svg>Girar</button>
+          <button class="btn-sec" id="rev-recortar"><svg class="i"><use href="#i-recortar"/></svg>Recortar</button>
+          <button class="btn-sec" id="rev-borrar"><svg class="i"><use href="#i-papelera"/></svg>Quitar</button>
+        </div>
+        <div class="tiras" id="tiras" aria-label="Páginas"></div>
+      </div>
+      <div class="paso"><span class="num">1</span><h3>¿Cómo se ve mejor?</h3>
+        <div class="cont">
+          <div class="seg" role="group" aria-label="Filtro" id="seg-filtro">
+            <button data-filtro="original" aria-pressed="false">Original</button>
+            <button data-filtro="documento" aria-pressed="true">Documento</button>
+            <button data-filtro="gris" aria-pressed="false">Gris</button>
+            <button data-filtro="bn" aria-pressed="false">B/N</button>
+          </div>
+          <p class="ayuda">«Documento» blanquea el fondo y sube el contraste. El filtro vale para todas las páginas.</p>
+        </div>
+      </div>
+      <div class="paso"><span class="num">2</span><h3>Nombre del archivo</h3>
+        <div class="cont"><div class="entrada"><input id="rev-nombre" aria-label="Nombre del archivo" autocomplete="off"><span class="ext">.pdf</span></div></div>
+      </div>
+      <button class="fila-sw" role="switch" aria-checked="false" aria-disabled="true" data-aviso="El texto buscable (OCR) llega en la segunda versión."><span class="txt"><b>Hacer el texto buscable</b><small>Para encontrar palabras dentro del PDF</small></span><span class="etq">Versión 2</span></button>
+    </div>
+    <div class="accion"><span class="resumen" id="rev-resumen"></span><button class="btn-pri" id="btn-guardar-esc">Guardar PDF</button></div>
+  </section>
+
+  <!-- RECORTAR -->
+  <section class="pant cat-convertir" data-p="recortar" aria-label="Recortar" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Cancelar"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><svg class="i"><use href="#i-recortar"/></svg></span><h2>Recortar</h2></header>
+    <div class="cuerpo">
+      <p class="ayuda">Arrastra cada esquina hasta la punta de la hoja.</p>
+      <div class="recorte" id="recorte"><canvas id="recorte-foto"></canvas><svg id="recorte-svg" aria-hidden="true"><polygon points=""/></svg></div>
+      <div class="fila-btn"><button class="btn-sec" id="recorte-todo">Toda la foto</button><button class="btn-sec" id="recorte-auto">Detectar otra vez</button></div>
+    </div>
+    <div class="accion"><span class="resumen"></span><button class="btn-pri" id="recorte-ok">Listo</button></div>
+  </section>
+
+  <!-- COMPRIMIR -->
+  <section class="pant cat-optimizar" data-p="comprimir" aria-label="Comprimir PDF" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><i class="g" style="--g:var(--g-compress)"></i></span><h2>Comprimir PDF</h2></header>
+    <div class="cuerpo">
+      <div class="archivo" data-archivo-actual data-cambiar="comprimir"></div>
+      <div class="paso"><span class="num">1</span><h3>¿Para dónde va?</h3>
+        <div class="cont" role="radiogroup" aria-label="Para dónde va" id="perfiles">
+          <button class="opcion" role="radio" aria-checked="true" data-perfil="whatsapp"><span class="radio"></span><span class="txt"><b>WhatsApp</b><small>Menos de 2 MB. Se lee bien en el celular.</small></span><span class="peso"></span></button>
+          <button class="opcion" role="radio" aria-checked="false" data-perfil="correo"><span class="radio"></span><span class="txt"><b>Correo</b><small>Buen equilibrio entre peso y calidad.</small></span><span class="peso"></span></button>
+          <button class="opcion" role="radio" aria-checked="false" data-perfil="imprimir"><span class="radio"></span><span class="txt"><b>Imprimir</b><small>Casi sin pérdida. Pesa más.</small></span><span class="peso"></span></button>
+        </div>
+      </div>
+      <div class="pesos" aria-label="Peso antes y después">
+        <div class="peso-fila"><span>Antes</span><span class="pista"><i class="relleno" style="width:100%"></i></span><span id="antes-txt"></span></div>
+        <div class="peso-fila despues"><span>Después</span><span class="pista"><i class="relleno" id="despues-rel" style="width:0"></i></span><span id="despues-txt">…</span></div>
+      </div>
+      <div class="paso"><span class="num">2</span><h3>Extras</h3>
+        <div class="cont">
+          <button class="fila-sw" role="switch" aria-checked="true" id="sw-ocultos"><span class="txt"><b>Quitar datos ocultos</b><small>Autor, historial y notas adhesivas</small></span><span class="sw"></span></button>
+        </div>
+      </div>
+    </div>
+    <div class="accion"><span class="resumen" id="comp-resumen"></span><button class="btn-pri" id="btn-comprimir">Comprimir</button></div>
+  </section>
+
+  <!-- CENSURAR -->
+  <section class="pant cat-seguridad" data-p="censurar" aria-label="Censurar datos" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><i class="g" style="--g:var(--g-redact)"></i></span><h2>Censurar datos</h2></header>
+    <div class="cuerpo">
+      <div class="archivo" data-archivo-actual data-cambiar="censurar"></div>
+      <div class="paso"><span class="num">1</span><h3>¿Qué quieres censurar?</h3>
+        <div class="cont">
+          <div class="chips" id="chips-cens"></div>
+          <div class="entrada"><input id="cens-terminos" placeholder="Otras palabras: un nombre, una dirección…" autocomplete="off" enterkeyhint="search"><button class="btn-ico" id="cens-buscar" aria-label="Buscar estas palabras"><svg class="i"><use href="#i-lupa"/></svg></button></div>
+          <p class="ayuda">Separa varias palabras con punto y coma (;). No importan las tildes ni las mayúsculas.</p>
+        </div>
+      </div>
+      <div class="paso"><span class="num">2</span><h3>Revisa lo encontrado</h3>
+        <div class="cont">
+          <div class="seg" role="group" aria-label="Vista" id="seg-vista">
+            <button data-vista="encontrado" aria-pressed="true">Lo encontrado</button>
+            <button data-vista="final" aria-pressed="false">Cómo quedará</button>
+          </div>
+          <div class="visor-pag" id="cens-visor"></div>
+          <div class="fila-btn">
+            <button class="btn-sec" id="cens-zona" aria-pressed="false"><svg class="i"><use href="#i-marco"/></svg>Tapar una zona</button>
+          </div>
+          <p class="ayuda" id="cens-ayuda">Marca llena: se censura. Toca una marca para dejarla sin censurar.</p>
+          <div class="nota info" id="cens-escaneado" hidden><svg class="i"><use href="#i-info"/></svg><span>Esta página es una foto o un escaneo: RonyPDF todavía no lee el texto de las imágenes. Usa «Tapar una zona» para cubrir lo que quieras.</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="accion"><span class="resumen" id="cens-resumen"></span><button class="btn-pri" id="btn-censurar" disabled>Censurar y guardar</button></div>
+  </section>
+
+  <!-- FIRMAR -->
+  <section class="pant cat-ver" data-p="firmar" aria-label="Firmar" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><i class="g" style="--g:var(--g-signature)"></i></span><h2>Firmar</h2></header>
+    <div class="cuerpo">
+      <div class="archivo" data-archivo-actual data-cambiar="firmar"></div>
+      <div class="paso"><span class="num">1</span><h3>Tu firma</h3><div class="cont" id="mi-firma"></div></div>
+      <div class="paso"><span class="num">2</span><h3>Toca dónde va</h3>
+        <div class="cont">
+          <div class="visor-pag" id="firma-visor"></div>
+          <p class="ayuda">Arrastra la firma para moverla y la esquina para cambiar el tamaño.</p>
+          <button class="fila-sw" role="switch" aria-checked="true" id="sw-fecha"><span class="txt"><b>Poner la fecha de hoy</b><small id="fecha-hoy">Debajo de la firma</small></span><span class="sw"></span></button>
+        </div>
+      </div>
+    </div>
+    <div class="accion"><span class="resumen" id="firma-resumen">Falta tu firma</span><button class="btn-pri" id="btn-firmar" disabled>Firmar y guardar</button></div>
+  </section>
+
+  <!-- UNIR -->
+  <section class="pant cat-organizar" data-p="unir" aria-label="Unir PDF" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><i class="g" style="--g:var(--g-merge)"></i></span><h2>Unir PDF</h2></header>
+    <div class="cuerpo">
+      <div class="paso"><span class="num">1</span><h3>Ordena los archivos</h3>
+        <div class="cont"><div class="lista" id="lista-unir"></div><button class="agregar" id="unir-agregar"><svg class="i"><use href="#i-mas"/></svg>Agregar PDF o fotos</button></div>
+      </div>
+      <div class="paso"><span class="num">2</span><h3>Opciones</h3>
+        <div class="cont">
+          <button class="fila-sw" role="switch" aria-checked="false" id="sw-portada"><span class="txt"><b>Portada con índice</b><small>Una primera página con el nombre de cada parte</small></span><span class="sw"></span></button>
+          <div class="campo"><label for="unir-nombre">Nombre del archivo</label><div class="entrada"><input id="unir-nombre" value="Documento unido" autocomplete="off"><span class="ext">.pdf</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="accion"><span class="resumen" id="unir-resumen"></span><button class="btn-pri" id="btn-unir" disabled>Unir</button></div>
+  </section>
+
+  <!-- PROTEGER -->
+  <section class="pant cat-seguridad" data-p="proteger" aria-label="Proteger con clave" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><i class="g" style="--g:var(--g-protect)"></i></span><h2>Proteger con clave</h2></header>
+    <div class="cuerpo">
+      <div class="archivo" data-archivo-actual data-cambiar="proteger"></div>
+      <div class="paso"><span class="num">1</span><h3>Escribe la clave</h3>
+        <div class="cont">
+          <div class="campo"><label for="clave1">Clave</label>
+            <div class="entrada"><input id="clave1" type="password" autocomplete="new-password"><button class="btn-ico" id="ver-clave" aria-label="Mostrar la clave" aria-pressed="false"><svg class="i"><use href="#i-ojo"/></svg></button></div>
+            <div class="medidor" id="medidor" data-n="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <p class="ayuda" id="fuerza-txt">Usa al menos 8 caracteres. Una frase corta es fácil de recordar.</p>
+          </div>
+          <div class="campo"><label for="clave2">Repítela</label>
+            <div class="entrada"><input id="clave2" type="password" autocomplete="new-password"></div>
+            <p class="ayuda error" id="clave-error" hidden></p>
+          </div>
+        </div>
+      </div>
+      <div class="paso"><span class="num">2</span><h3>Quien tenga la clave puede…</h3>
+        <div class="cont">
+          <button class="fila-sw" role="switch" aria-checked="true" id="sw-imprimir"><span class="txt"><b>Imprimir</b></span><span class="sw"></span></button>
+          <button class="fila-sw" role="switch" aria-checked="false" id="sw-copiar"><span class="txt"><b>Copiar el texto</b></span><span class="sw"></span></button>
+        </div>
+      </div>
+      <div class="nota"><svg class="i"><use href="#i-alerta"/></svg><span>Si olvidas la clave, nadie puede abrir el PDF, ni siquiera RonyPDF.</span></div>
+    </div>
+    <div class="accion"><span class="resumen" id="prot-resumen">Escribe una clave</span><button class="btn-pri" id="btn-proteger" disabled>Proteger</button></div>
+  </section>
+
+  <!-- QUITAR CLAVE -->
+  <section class="pant cat-seguridad" data-p="quitar" aria-label="Quitar la contraseña" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><i class="g" style="--g:var(--g-unlock)"></i></span><h2>Quitar la contraseña</h2></header>
+    <div class="cuerpo">
+      <div class="archivo" data-archivo-actual data-cambiar="quitar"></div>
+      <div class="nota info" id="quitar-estado"><svg class="i"><use href="#i-info"/></svg><span id="quitar-txt"></span></div>
+      <p class="ayuda">RonyPDF no adivina claves: solo quita la de un PDF que ya puedes abrir. Se guarda una copia sin clave; el original no cambia.</p>
+    </div>
+    <div class="accion"><span class="resumen"></span><button class="btn-pri" id="btn-quitar">Quitar la clave</button></div>
+  </section>
+
+  <!-- ORGANIZAR -->
+  <section class="pant cat-organizar" data-p="organizar" aria-label="Organizar páginas" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><i class="g" style="--g:var(--g-organize)"></i></span><h2>Organizar páginas</h2></header>
+    <div class="cuerpo">
+      <div class="archivo" data-archivo-actual data-cambiar="organizar"></div>
+      <p class="ayuda">Toca una página para elegirla. Luego muévela, gírala o quítala.</p>
+      <div class="rejilla-pag" id="rejilla-pag"></div>
+    </div>
+    <div class="herr-org" id="herr-org">
+      <button class="btn-ico" id="org-izq" aria-label="Mover antes"><svg class="i"><use href="#i-izq"/></svg></button>
+      <button class="btn-ico" id="org-der" aria-label="Mover después"><svg class="i"><use href="#i-chev"/></svg></button>
+      <button class="btn-ico" id="org-girar" aria-label="Girar"><svg class="i"><use href="#i-girar"/></svg></button>
+      <button class="btn-ico" id="org-quitar" aria-label="Quitar"><svg class="i"><use href="#i-papelera"/></svg></button>
+    </div>
+    <div class="accion"><span class="resumen" id="org-resumen"></span><button class="btn-pri" id="btn-organizar" disabled>Guardar</button></div>
+  </section>
+
+  <!-- VER Y BUSCAR -->
+  <section class="pant cat-ver" data-p="ver" aria-label="Ver y buscar" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><h2 id="ver-titulo">PDF</h2><button class="btn-ico" id="ver-compartir" aria-label="Compartir"><svg class="i"><use href="#i-compartir"/></svg></button></header>
+    <div class="ver-busca">
+      <label class="buscador"><svg class="i"><use href="#i-lupa"/></svg><input id="ver-q" type="search" placeholder="Buscar en el PDF" autocomplete="off" enterkeyhint="search"></label>
+      <span class="ver-cuenta" id="ver-cuenta"></span>
+      <button class="btn-ico" id="ver-ant" aria-label="Anterior" disabled><svg class="i"><use href="#i-arriba"/></svg></button>
+      <button class="btn-ico" id="ver-sig" aria-label="Siguiente" disabled><svg class="i"><use href="#i-abajo"/></svg></button>
+    </div>
+    <div class="cuerpo ver-paginas" id="ver-paginas"></div>
+  </section>
+
+  <!-- IMÁGENES A PDF -->
+  <section class="pant cat-convertir" data-p="imagenes" aria-label="Imágenes a PDF" hidden>
+    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><span class="az"><i class="g" style="--g:var(--g-fromimage)"></i></span><h2>Imágenes a PDF</h2></header>
+    <div class="cuerpo">
+      <div class="paso"><span class="num">1</span><h3>Ordena las fotos</h3>
+        <div class="cont"><div class="lista" id="lista-img"></div><button class="agregar" id="img-agregar"><svg class="i"><use href="#i-mas"/></svg>Agregar fotos</button></div>
+      </div>
+      <div class="paso"><span class="num">2</span><h3>Tamaño de página</h3>
+        <div class="cont">
+          <div class="seg" role="group" aria-label="Tamaño de página" id="seg-tam">
+            <button data-tam="imagen" aria-pressed="true">Como la foto</button>
+            <button data-tam="carta" aria-pressed="false">Carta</button>
+            <button data-tam="a4" aria-pressed="false">A4</button>
+          </div>
+          <div class="campo"><label for="img-nombre">Nombre del archivo</label><div class="entrada"><input id="img-nombre" autocomplete="off"><span class="ext">.pdf</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="accion"><span class="resumen" id="img-resumen"></span><button class="btn-pri" id="btn-img" disabled>Crear PDF</button></div>
+  </section>
+
+  <!-- LISTO -->
+  <section class="pant" data-p="listo" aria-label="Listo" hidden>
+    <header class="barra"><button class="btn-ico izq" data-inicio aria-label="Cerrar"><svg class="i"><use href="#i-cerrar"/></svg></button><h2>Listo</h2></header>
+    <div class="cuerpo">
+      <div class="listo-cont">
+        <span class="sello-ok"><svg class="i"><use href="#i-check"/></svg></span>
+        <h2 id="listo-titulo">Listo</h2>
+        <p id="listo-texto"></p>
+        <div class="archivo" id="listo-archivo"></div>
+        <div class="datos" id="listo-datos"></div>
+        <div class="nota" id="listo-nota" hidden><svg class="i"><use href="#i-alerta"/></svg><span id="listo-nota-txt"></span></div>
+        <div class="botonera">
+          <button class="btn-pri ancho" id="listo-compartir"><svg class="i"><use href="#i-compartir"/></svg>Compartir</button>
+          <button class="btn-sec ancho" id="listo-guardar"><svg class="i"><use href="#i-guardar"/></svg>Guardar en el celular</button>
+          <button class="btn-sec ancho" id="listo-seguir">Hacer algo más con este PDF</button>
+          <button class="btn-txt" data-inicio>Volver al inicio</button>
+        </div>
+        <p class="ayuda" id="listo-ayuda">El original no cambió.</p>
+      </div>
+    </div>
+  </section>
+
+  <nav class="navinf" id="navinf" aria-label="Secciones">
+    <button class="tab" data-ir="inicio" aria-current="page"><i class="g" style="--g:var(--g-home)"></i>Inicio</button>
+    <button class="fab" data-herr="escanear"><span><svg class="i"><use href="#i-escanear"/></svg></span>Escanear</button>
+    <button class="tab" data-ir="archivos"><i class="g" style="--g:var(--g-recent)"></i>Archivos</button>
+  </nav>
+
+  <!-- Hoja para dibujar la firma -->
+  <div class="hoja" id="hoja-firma" hidden>
+    <div class="panel cat-ver" role="dialog" aria-modal="true" aria-labelledby="hoja-firma-t">
+      <div class="agarre"></div>
+      <div class="hoja-cab"><h3 id="hoja-firma-t">Dibuja tu firma</h3><button class="btn-ico" data-cerrar-hoja aria-label="Cerrar"><svg class="i"><use href="#i-cerrar"/></svg></button></div>
+      <div class="lienzo-caja"><span class="indic" id="lienzo-indic">Firma aquí con el dedo</span><span class="linea"></span><span class="x">×</span><canvas id="lienzo"></canvas></div>
+      <div class="fila-btn"><button class="btn-sec" id="firma-borrar">Borrar</button><button class="btn-pri" id="firma-usar" disabled>Usar esta firma</button></div>
+      <p class="ayuda centro">Tu firma se guarda solo en este celular, para la próxima vez.</p>
+    </div>
+  </div>
+
+  <!-- Hoja para pedir la clave de un PDF -->
+  <div class="hoja" id="hoja-clave" hidden>
+    <form class="panel cat-seguridad" role="dialog" aria-modal="true" aria-labelledby="hoja-clave-t" id="form-clave">
+      <div class="agarre"></div>
+      <div class="hoja-cab"><h3 id="hoja-clave-t">Este PDF tiene clave</h3><button class="btn-ico" type="button" data-cerrar-hoja aria-label="Cerrar"><svg class="i"><use href="#i-cerrar"/></svg></button></div>
+      <p class="ayuda" id="clave-de"></p>
+      <div class="campo"><label for="clave-abrir">Clave</label><div class="entrada"><input id="clave-abrir" type="password" autocomplete="current-password" enterkeyhint="go"></div><p class="ayuda error" id="clave-abrir-error" hidden>La clave no es correcta.</p></div>
+      <button class="btn-pri ancho" type="submit">Abrir</button>
+    </form>
+  </div>
+
+  <div class="capa" id="capa" hidden>
+    <div class="tarjeta" role="status" aria-live="polite"><b id="capa-t">Procesando…</b><div class="barra-prog indeterminada"><i></i></div><small id="capa-s">Todo pasa dentro de este celular.</small></div>
+  </div>
+  <div class="aviso-flot" id="aviso" role="status" aria-live="polite"></div>
+</div>
+
+<input type="file" id="in-pdf" accept="application/pdf,.pdf" hidden>
+<input type="file" id="in-unir" accept="application/pdf,.pdf,image/*" multiple hidden>
+<input type="file" id="in-img" accept="image/*" multiple hidden>
+</body>
+</html>

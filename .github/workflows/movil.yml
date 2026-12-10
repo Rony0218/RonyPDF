@@ -1,0 +1,58 @@
+name: App del celular
+
+# Cada vez que cambia algo en movil/ dentro de main se corren sus pruebas, se construye la app y se
+# publica en GitHub Pages, en https://pdf.ronyguerrero.com
+# Todo pasa en los servidores de GitHub; la app publicada sale de este repositorio y de este flujo.
+# Las acciones están fijadas por su hash de commit para que nadie pueda cambiarlas por debajo.
+on:
+  push:
+    branches: [main]
+    paths: ["movil/**", ".github/workflows/movil.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+# Una publicación a la vez; si llega otra, espera a que termine la que va.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: movil
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: movil/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Pruebas
+        run: npm test
+      - name: Construir
+        run: npm run build
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: movil/dist
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write     # publicar en GitHub Pages
+      id-token: write  # probar que la publicación sale de este flujo
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

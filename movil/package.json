@@ -1,0 +1,22 @@
+{
+  "name": "ronypdf-movil",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RonyPDF para el celular: app web instalable que procesa los PDF en el mismo teléfono.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "mupdf": "1.28.6"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  }
+}
