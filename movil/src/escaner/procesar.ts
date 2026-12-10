@@ -84,6 +84,8 @@ interface Reducida {
   fx: number;
   fy: number;
   gris: Uint8Array;
+  /** Croma (máx − mín de R, G, B): separa el papel blanco de una mesa de color con el mismo brillo. */
+  croma: Uint8Array;
 }
 
 /** Buffers que se reutilizan en toda la búsqueda para no pedir memoria en cada paso. */
@@ -97,28 +99,138 @@ interface Buffers {
 }
 
 /**
- * Busca las 4 esquinas del documento (papel claro sobre un fondo más oscuro).
+ * Busca las 4 esquinas del documento.
  *
- * Pasos: copia reducida en gris → desenfoque → umbral de Otsu → cierre y apertura morfológicos →
- * componentes claros, del más grande al más chico → relleno de agujeros (texto, fotos) → se descarta
- * lo que va pegado al borde del cuadro → envolvente convexa reducida a 4 vértices → rectas ajustadas
- * a cada borde real (ignorando las puntas, que el desenfoque y la morfología redondean) → esquinas =
- * cruces de esas rectas → controles de forma. Si nada sirve, se repite con un segundo umbral de
- * Otsu dentro de la parte clara (mesa clara con un objeto negro en la foto).
+ * Dos métodos proponen cuadriláteros y un mismo puntaje decide:
+ *
+ * 1. **Regiones claras:** copia reducida en gris → desenfoque → umbral de Otsu → cierre y apertura
+ *    morfológicos → componentes claros → relleno de agujeros → envolvente convexa reducida a 4
+ *    vértices → rectas ajustadas a cada borde. Muy preciso con papel sobre una mesa más oscura.
+ * 2. **Rectas:** bordes (gradiente con supresión de no máximos) → transformada de Hough guiada por
+ *    la dirección del gradiente → las rectas más fuertes, más los 4 lados del cuadro → cuadriláteros
+ *    con dos pares de lados opuestos. Sirve cuando el brillo no separa la hoja de la mesa: mesa
+ *    clara, sombra de la mano cruzando la hoja, mantel de cuadros, otra hoja debajo, encabezado
+ *    oscuro pegado al borde, o una hoja que se sale del cuadro por un lado.
+ *
+ * El puntaje mira, a lo largo de cada lado, si hay un salto de brillo o de color entre lo de
+ * adentro y lo de afuera, siempre del mismo lado. Gana el cuadrilátero con los bordes más firmes;
+ * si otro casi igual de firme es más grande, gana ese (el borde del papel, no un recuadro impreso).
  *
  * Devuelve las esquinas en píxeles de la imagen original, en orden sup-izq, sup-der, inf-der, inf-izq,
  * o `null` si no hay un documento plausible. Una esquina que cae fuera de la foto se recorta al borde.
  */
 export function detectarEsquinas(img: Imagen): Punto[] | null {
+  return detectarConDetalle(img).esquinas;
+}
+
+/** Lo que vio el detector: cada candidato con su puntaje (para afinar el escáner con fotos de prueba). */
+export interface DetalleDeteccion {
+  esquinas: Punto[] | null;
+  /** Escala de la imagen de trabajo a la original. */
+  fx: number;
+  fy: number;
+  candidatos: { q: Punto[]; origen: 'regiones' | 'rectas'; puntaje: number; area: number; marco: number }[];
+  /** Rectas de Hough elegidas: ángulo de la normal en grados, distancia al origen y votos. */
+  rectas: { grados: number; rho: number; votos: number }[];
+}
+
+export function detectarConDetalle(img: Imagen): DetalleDeteccion {
   validar(img);
   const red = reducirAGris(img, LADO_TRABAJO);
   const { w, h } = red;
-  if (w < 16 || h < 16) return null;
+  const detalle: DetalleDeteccion = { esquinas: null, fx: red.fx, fy: red.fy, candidatos: [], rectas: [] };
+  if (w < 16 || h < 16) return detalle;
 
   // Desenfoque fuerte: el texto se vuelve una mancha gris y el papel queda como una sola región.
   const radio = Math.max(1, Math.round(Math.min(w, h) / 180));
   const gris = desenfocar(desenfocar(red.gris, w, h, radio), w, h, radio);
+  const croma = desenfocar(desenfocar(red.croma, w, h, radio), w, h, radio);
 
+  const candidatos: Candidato[] = [];
+  for (const q of candidatosPorRegiones(gris, w, h)) candidatos.push({ q, rectas: null });
+  // Para las rectas, un desenfoque más fuerte funde los renglones de texto en bloques: si no, cada
+  // renglón es una recta larga paralela al borde de la hoja y tapa a los bordes de verdad.
+  // Se hace con decimales: redondear a enteros en cada pasada deja escalones de un nivel en la luz
+  // pareja (un degradado de la lámpara), y cada escalón parece una recta larga.
+  const radioRectas = Math.max(2, Math.round(Math.min(w, h) / 70));
+  // Además se le resta la luz de fondo (un desenfoque muy amplio): una lámpara de lado suma un
+  // degradado que tuerce la dirección de los bordes tenues, y entonces votan por la recta equivocada.
+  const radioLuz = Math.max(8, Math.round(Math.min(w, h) / 10));
+  const suave = (src: Uint8Array) => {
+    // Parte del plano ya desenfocado: su redondeo deja escalones de un nivel, que las dos pasadas
+    // anchas siguientes alisan (lo que importa es no volver a redondear al final).
+    let f = desenfocarDecimal(src, w, h, radioRectas);
+    f = desenfocarDecimal(f, w, h, radioRectas);
+    const fondo = desenfocarDecimal(desenfocarDecimal(f, w, h, radioLuz), w, h, radioLuz);
+    for (let i = 0; i < f.length; i++) f[i] -= fondo[i];
+    return f;
+  };
+  const bordes = detectarBordes(suave(gris), suave(croma), w, h);
+  for (const c of candidatosPorRectas(bordes, w, h, detalle.rectas)) candidatos.push(c);
+  if (candidatos.length === 0) return detalle;
+
+  const medida = prepararPuntaje(gris, croma, w, h);
+  let elegido: (Candidato & { puntaje: number; area: number }) | null = null;
+  const aceptados: (Candidato & { puntaje: number; area: number })[] = [];
+  for (const c of candidatos) {
+    const puntaje = puntuar(c.q, c.rectas, medida);
+    detalle.candidatos.push({ q: c.q, origen: c.rectas ? 'rectas' : 'regiones', puntaje, area: areaConSigno(c.q) / (w * h), marco: c.rectas?.filter((l) => l.marco).length ?? 0 });
+    if (puntaje < PUNTAJE_MINIMO) continue;
+    aceptados.push({ ...c, puntaje, area: areaConSigno(c.q) });
+  }
+  if (aceptados.length === 0) return detalle;
+  // El de mejor puntaje; luego, uno casi igual de firme que lo contiene (el borde del papel y no el
+  // de un encabezado o un recuadro impreso adentro). Contenerlo es la clave: un cuadrilátero que
+  // mezcla bordes de la hoja con los de otra hoja de abajo puede ser más grande, pero no la contiene.
+  // Uno que se apoya en el marco de la foto tampoco le gana así a uno cerrado.
+  const marcos = (c: Candidato) => c.rectas?.filter((l) => l.marco).length ?? 0;
+  aceptados.sort((a, b) => b.puntaje - a.puntaje || b.area - a.area);
+  elegido = aceptados[0];
+  const mejor = elegido.puntaje;
+  const holgura = 0.01 * Math.hypot(w, h);
+  for (const c of aceptados) {
+    if (c.puntaje < mejor - MARGEN_PUNTAJE) break;
+    if (c.area > elegido.area * 1.02 && marcos(c) <= marcos(elegido) && contiene(c.q, elegido.q, holgura)) elegido = c;
+  }
+  let q = elegido!.q;
+  if (elegido!.rectas) q = refinarConBordes(q, elegido!.rectas, bordes, w, h);
+  const W = img.width;
+  const H = img.height;
+  detalle.esquinas = q.map((p) => ({
+    x: Math.min(W, Math.max(0, p.x * red.fx)),
+    y: Math.min(H, Math.max(0, p.y * red.fy)),
+  }));
+  return detalle;
+}
+
+/** Si el cuadrilátero convexo `q` (en sentido horario) contiene los vértices de `p`, con una holgura en píxeles. */
+function contiene(q: Punto[], p: Punto[], holgura: number): boolean {
+  for (let k = 0; k < 4; k++) {
+    const a = q[k];
+    const b = q[(k + 1) % 4];
+    const largo = distancia(a, b) || 1;
+    for (const v of p) {
+      // Con y hacia abajo y sentido horario, el interior queda a la derecha de a→b: producto cruz ≥ 0.
+      if (((b.x - a.x) * (v.y - a.y) - (b.y - a.y) * (v.x - a.x)) / largo < -holgura) return false;
+    }
+  }
+  return true;
+}
+
+interface Candidato {
+  /** Cuadrilátero en coordenadas de trabajo, ordenado. */
+  q: Punto[];
+  /** Si salió de las rectas: la recta de cada lado (el lado k va de q[k] a q[k+1]). */
+  rectas: Lado[] | null;
+}
+
+/** Puntaje mínimo (fracción de cada lado con un borde de verdad, en promedio) para aceptar. */
+const PUNTAJE_MINIMO = 0.62;
+/** Un candidato que contiene al mejor gana si su puntaje está a menos de esto. */
+const MARGEN_PUNTAJE = 0.08;
+
+/** Umbrales de Otsu sobre el gris y, para cada uno, los cuadriláteros de las regiones claras. */
+function candidatosPorRegiones(gris: Uint8Array, w: number, h: number): Punto[][] {
   const hist = new Uint32Array(256);
   for (let p = 0; p < gris.length; p++) hist[gris[p]]++;
 
@@ -131,7 +243,7 @@ export function detectarEsquinas(img: Imagen): Punto[] | null {
     const claro = otsu(hist, corte.t + 1, 255);
     if (claro && claro.m1 - claro.m0 >= CONTRASTE_MINIMO) umbrales.push((claro.m0 + claro.m1) / 2);
   }
-  if (umbrales.length === 0) return null;
+  if (umbrales.length === 0) return [];
 
   const n = w * h;
   const b: Buffers = {
@@ -142,18 +254,9 @@ export function detectarEsquinas(img: Imagen): Punto[] | null {
     etiquetas: new Int32Array(n),
     pila: new Int32Array(n),
   };
-  for (const umbral of umbrales) {
-    const q = buscarDocumento(gris, w, h, umbral, b);
-    if (q) {
-      const W = img.width;
-      const H = img.height;
-      return q.map((p) => ({
-        x: Math.min(W, Math.max(0, p.x * red.fx)),
-        y: Math.min(H, Math.max(0, p.y * red.fy)),
-      }));
-    }
-  }
-  return null;
+  const out: Punto[][] = [];
+  for (const umbral of umbrales) out.push(...buscarDocumento(gris, w, h, umbral, b));
+  return out;
 }
 
 /**
@@ -177,6 +280,7 @@ function reducirAGris(img: Imagen, lado: number): Reducida {
   for (let k = 0; k < nx; k++) mapaX[k] = Math.min(w - 1, Math.floor((k * paso) / fx));
 
   const suma = new Uint32Array(w * h);
+  const sumaC = new Uint32Array(w * h);
   const cuenta = new Uint32Array(w * h);
   const salto = 4 * paso;
   for (let y = 0; y < H; y += paso) {
@@ -184,38 +288,67 @@ function reducirAGris(img: Imagen, lado: number): Reducida {
     let i = y * W * 4;
     for (let k = 0; k < nx; k++, i += salto) {
       const o = fila + mapaX[k];
-      suma[o] += d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29;
+      const r = d[i];
+      const g = d[i + 1];
+      const bl = d[i + 2];
+      suma[o] += r * 77 + g * 150 + bl * 29;
+      sumaC[o] += Math.max(r, g, bl) - Math.min(r, g, bl);
       cuenta[o]++;
     }
   }
   const gris = new Uint8Array(w * h);
+  const croma = new Uint8Array(w * h);
   for (let o = 0; o < w * h; o++) {
     gris[o] = cuenta[o] ? Math.round(suma[o] / (cuenta[o] * 256)) : 0;
+    croma[o] = cuenta[o] ? Math.round(sumaC[o] / cuenta[o]) : 0;
   }
-  return { w, h, fx, fy, gris };
+  return { w, h, fx, fy, gris, croma };
 }
 
-/** Desenfoque de caja separable de radio `r` con bordes replicados. */
+/** Desenfoque de caja separable de radio `r` con bordes replicados, redondeado a enteros. */
 function desenfocar(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
-  const tmp = new Uint8Array(w * h);
+  const f = desenfocarDecimal(src, w, h, r);
   const out = new Uint8Array(w * h);
-  const ventana = 2 * r + 1;
+  for (let i = 0; i < out.length; i++) out[i] = (f[i] + 0.5) | 0;
+  return out;
+}
+
+/**
+ * Desenfoque de caja separable de radio `r`, con decimales (sin redondear) y bordes replicados.
+ * Sumas deslizantes: cuesta lo mismo sea cual sea r. La pasada vertical recorre fila por fila
+ * (memoria contigua), que en un celular es varias veces más rápido que ir columna por columna.
+ */
+function desenfocarDecimal(src: ArrayLike<number>, w: number, h: number, r: number): Float32Array {
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  const inv = 1 / (2 * r + 1);
+  const ux = w - 1;
   for (let y = 0; y < h; y++) {
-    const base = y * w;
-    let s = 0;
-    for (let k = -r; k <= r; k++) s += src[base + Math.min(w - 1, Math.max(0, k))];
+    const b = y * w;
+    let s = src[b] * (r + 1);
+    for (let k = 1; k <= r; k++) s += src[b + (k < ux ? k : ux)];
     for (let x = 0; x < w; x++) {
-      tmp[base + x] = (s / ventana + 0.5) | 0;
-      s += src[base + Math.min(w - 1, x + r + 1)] - src[base + Math.max(0, x - r)];
+      tmp[b + x] = s * inv;
+      const xa = x + r + 1;
+      const xq = x - r;
+      s += src[b + (xa < ux ? xa : ux)] - src[b + (xq > 0 ? xq : 0)];
     }
   }
-  for (let x = 0; x < w; x++) {
-    let s = 0;
-    for (let k = -r; k <= r; k++) s += tmp[Math.min(h - 1, Math.max(0, k)) * w + x];
-    for (let y = 0; y < h; y++) {
-      out[y * w + x] = (s / ventana + 0.5) | 0;
-      s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
-    }
+  const uy = h - 1;
+  const suma = new Float64Array(w);
+  for (let x = 0; x < w; x++) suma[x] = tmp[x] * (r + 1);
+  for (let k = 1; k <= r; k++) {
+    const f = (k < uy ? k : uy) * w;
+    for (let x = 0; x < w; x++) suma[x] += tmp[f + x];
+  }
+  for (let y = 0; y < h; y++) {
+    const b = y * w;
+    for (let x = 0; x < w; x++) out[b + x] = suma[x] * inv;
+    const ya = y + r + 1;
+    const yq = y - r;
+    const fa = (ya < uy ? ya : uy) * w;
+    const fq = (yq > 0 ? yq : 0) * w;
+    for (let x = 0; x < w; x++) suma[x] += tmp[fa + x] - tmp[fq + x];
   }
   return out;
 }
@@ -268,8 +401,8 @@ function otsu(hist: Uint32Array, lo: number, hi: number): Corte | null {
   return { t, m0: sa / a, m1: (s - sa) / (n - a) };
 }
 
-/** Intenta encontrar el documento con un umbral dado. Devuelve el cuadrilátero en coordenadas de trabajo. */
-function buscarDocumento(gris: Uint8Array, w: number, h: number, umbral: number, b: Buffers): Punto[] | null {
+/** Cuadriláteros plausibles de las regiones claras con un umbral dado, en coordenadas de trabajo. */
+function buscarDocumento(gris: Uint8Array, w: number, h: number, umbral: number, b: Buffers): Punto[][] {
   const n = w * h;
   const m = b.mascara;
   for (let p = 0; p < n; p++) m[p] = gris[p] > umbral ? 1 : 0;
@@ -287,11 +420,12 @@ function buscarDocumento(gris: Uint8Array, w: number, h: number, umbral: number,
     if (areas[k] >= 0.05 * n) candidatos.push({ id: k + 1, area: areas[k] });
   }
   candidatos.sort((x, y) => y.area - x.area);
+  const out: Punto[][] = [];
   for (const c of candidatos.slice(0, 4)) {
     const q = evaluarRegion(c.id, w, h, b);
-    if (q) return q;
+    if (q) out.push(q);
   }
-  return null;
+  return out;
 }
 
 /**
@@ -682,9 +816,9 @@ function ajustarLado(
   return { recta, puntos };
 }
 
-function cruce(r1: Recta, r2: Recta): Punto | null {
+function cruce(r1: Recta, r2: Recta, minimo = 0.2): Punto | null {
   const den = r1.dx * r2.dy - r1.dy * r2.dx;
-  if (Math.abs(den) < 0.2) return null; // casi paralelas: el cruce no es fiable
+  if (Math.abs(den) <= minimo || den === 0) return null; // casi paralelas: el cruce no es fiable
   const t = ((r2.px - r1.px) * r2.dy - (r2.py - r1.py) * r2.dx) / den;
   return { x: r1.px + t * r1.dx, y: r1.py + t * r1.dy };
 }
@@ -695,6 +829,12 @@ function cruce(r1: Recta, r2: Recta): Punto | null {
  */
 function ordenar(q: Punto[]): Punto[] {
   const p = areaConSigno(q) < 0 ? [q[0], q[3], q[2], q[1]] : q.slice();
+  const inicio = rotacionOrdenada(p);
+  return [0, 1, 2, 3].map((i) => p[(i + inicio) % 4]);
+}
+
+/** Para un cuadrilátero ya en sentido horario, cuál vértice va primero (el de arriba a la izquierda). */
+function rotacionOrdenada(p: Punto[]): number {
   const cx = (p[0].x + p[1].x + p[2].x + p[3].x) / 4;
   const cy = (p[0].y + p[1].y + p[2].y + p[3].y) / 4;
   const dirs = [
@@ -716,15 +856,19 @@ function ordenar(q: Punto[]): Punto[] {
       inicio = k;
     }
   }
-  return [0, 1, 2, 3].map((i) => p[(i + inicio) % 4]);
+  return inicio;
 }
 
-/** Convexo, ángulos razonables, lados no diminutos, área suficiente y que la región lo llene. */
+/** Forma plausible y que la región lo llene. */
 function esPlausible(q: Punto[], w: number, h: number, areaRegion: number): boolean {
   const area = areaConSigno(q);
-  if (area < AREA_MINIMA * w * h) return false;
   const relleno = areaRegion / area;
-  if (relleno < 0.8 || relleno > 1.15) return false;
+  return relleno >= 0.8 && relleno <= 1.15 && formaPlausible(q, w, h);
+}
+
+/** Convexo y en sentido horario, ángulos entre 25° y 155°, lados no diminutos y área suficiente. */
+function formaPlausible(q: Punto[], w: number, h: number): boolean {
+  if (areaConSigno(q) < AREA_MINIMA * w * h) return false;
   const ladoMinimo = 0.04 * Math.max(w, h);
   const cosLimite = Math.cos((25 * Math.PI) / 180);
   for (let k = 0; k < 4; k++) {
@@ -743,6 +887,454 @@ function esPlausible(q: Punto[], w: number, h: number, areaRegion: number): bool
     if (Math.abs(cosInterior) > cosLimite) return false; // ángulo menor de 25° o mayor de 155°
   }
   return true;
+}
+
+// ───────────────────────────── detección por rectas ─────────────────────────────
+
+/** Puntos de borde: centro del píxel y dirección unitaria del gradiente (de oscuro a claro). */
+interface Bordes {
+  xs: Float32Array;
+  ys: Float32Array;
+  nx: Float32Array;
+  ny: Float32Array;
+  n: number;
+}
+
+/**
+ * Bordes finos: gradiente de Sobel en el gris y en el croma (gana el más fuerte en cada píxel),
+ * supresión de no máximos a lo largo del gradiente y un umbral que se adapta al ruido de la foto.
+ */
+function detectarBordes(gris: Float32Array, croma: Float32Array, w: number, h: number): Bordes {
+  const n = w * h;
+  const gx = new Float32Array(n);
+  const gy = new Float32Array(n);
+  const mag = new Float32Array(n);
+  const hist = new Uint32Array(1024);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1, p = y * w + 1; x < w - 1; x++, p++) {
+      let ax = (gris[p - w + 1] + 2 * gris[p + 1] + gris[p + w + 1] - gris[p - w - 1] - 2 * gris[p - 1] - gris[p + w - 1]) / 8;
+      let ay = (gris[p + w - 1] + 2 * gris[p + w] + gris[p + w + 1] - gris[p - w - 1] - 2 * gris[p - w] - gris[p - w + 1]) / 8;
+      const cx = (croma[p - w + 1] + 2 * croma[p + 1] + croma[p + w + 1] - croma[p - w - 1] - 2 * croma[p - 1] - croma[p + w - 1]) / 8;
+      const cy = (croma[p + w - 1] + 2 * croma[p + w] + croma[p + w + 1] - croma[p - w - 1] - 2 * croma[p - w] - croma[p - w + 1]) / 8;
+      let m = Math.sqrt(ax * ax + ay * ay);
+      const mc = Math.sqrt(cx * cx + cy * cy);
+      if (mc > m) {
+        ax = cx;
+        ay = cy;
+        m = mc;
+      }
+      gx[p] = ax;
+      gy[p] = ay;
+      mag[p] = m;
+      hist[Math.min(1023, (m * 16) | 0)]++;
+    }
+  }
+  // Buena parte de la foto es pareja (papel, mesa): el gradiente del 30 % más parejo mide el ruido.
+  // (La mediana no sirve con un mantel de cuadros o una tela con dibujo, que no tienen nada parejo.)
+  const total = (w - 2) * (h - 2);
+  let acum = 0;
+  let p30 = 0;
+  while (p30 < 1023 && acum + hist[p30] < 0.3 * total) acum += hist[p30++];
+  const umbral = Math.max(0.4, (2 * (p30 + 0.5)) / 16);
+
+  const xs = new Float32Array(n);
+  const ys = new Float32Array(n);
+  const nxs = new Float32Array(n);
+  const nys = new Float32Array(n);
+  let k = 0;
+  for (let y = 2; y < h - 2; y++) {
+    for (let x = 2, p = y * w + 2; x < w - 2; x++, p++) {
+      const m = mag[p];
+      if (m < umbral) continue;
+      const ax = Math.abs(gx[p]);
+      const ay = Math.abs(gy[p]);
+      let a: number;
+      let b: number;
+      if (ax > 2.414 * ay) {
+        a = mag[p - 1];
+        b = mag[p + 1];
+      } else if (ay > 2.414 * ax) {
+        a = mag[p - w];
+        b = mag[p + w];
+      } else if (gx[p] * gy[p] > 0) {
+        a = mag[p - w - 1];
+        b = mag[p + w + 1];
+      } else {
+        a = mag[p - w + 1];
+        b = mag[p + w - 1];
+      }
+      if (m < a || m <= b) continue;
+      xs[k] = x + 0.5;
+      ys[k] = y + 0.5;
+      nxs[k] = gx[p] / m;
+      nys[k] = gy[p] / m;
+      k++;
+    }
+  }
+  return { xs, ys, nx: nxs, ny: nys, n: k };
+}
+
+interface Lado {
+  recta: Recta;
+  /** El lado es el borde de la foto (la hoja se sale del cuadro por ahí). */
+  marco: boolean;
+}
+
+interface RectaHough extends Lado {
+  /** Ángulo de la normal, en [0, π). */
+  theta: number;
+}
+
+/** Pasos del ángulo en la transformada de Hough (1° cada uno). */
+const PASOS_ANGULO = 180;
+/** Cuántas rectas fuertes se combinan entre sí, y cuántas como mucho con casi la misma dirección. */
+const MAX_RECTAS = 36;
+const MAX_POR_DIRECCION = 6;
+
+/**
+ * Transformada de Hough guiada por el gradiente: cada punto de borde vota solo por las rectas de
+ * su propia dirección (±4°), con su posición repartida entre los dos ρ vecinos. Luego se toman las
+ * rectas más votadas (sin repetir casi la misma) y se arman cuadriláteros con dos pares de lados
+ * opuestos; los 4 lados del cuadro entran como rectas "de marco" (a lo sumo una por cuadrilátero).
+ */
+function candidatosPorRectas(b: Bordes, w: number, h: number, informe?: DetalleDeteccion['rectas']): Candidato[] {
+  const D = Math.ceil(Math.hypot(w, h)) + 1;
+  const NR = 2 * D + 1;
+  const acc = new Float32Array(PASOS_ANGULO * NR);
+  const cos = new Float32Array(PASOS_ANGULO);
+  const sin = new Float32Array(PASOS_ANGULO);
+  for (let t = 0; t < PASOS_ANGULO; t++) {
+    cos[t] = Math.cos((t * Math.PI) / PASOS_ANGULO);
+    sin[t] = Math.sin((t * Math.PI) / PASOS_ANGULO);
+  }
+  for (let k = 0; k < b.n; k++) {
+    let theta = Math.atan2(b.ny[k], b.nx[k]);
+    if (theta < 0) theta += Math.PI;
+    const t0 = Math.round((theta * PASOS_ANGULO) / Math.PI);
+    const x = b.xs[k];
+    const y = b.ys[k];
+    for (let dt = -4; dt <= 4; dt++) {
+      const t = (t0 + dt + 2 * PASOS_ANGULO) % PASOS_ANGULO;
+      const rho = x * cos[t] + y * sin[t] + D;
+      const r0 = Math.floor(rho);
+      const f = rho - r0;
+      const peso = 1 - Math.abs(dt) * 0.1;
+      acc[t * NR + r0] += peso * (1 - f);
+      acc[t * NR + r0 + 1] += peso * f;
+    }
+  }
+
+  // Picos: máximos locales con votos suficientes, de mayor a menor, sin repetir casi la misma recta.
+  const minVotos = Math.max(12, 0.06 * Math.min(w, h));
+  const picos: { t: number; r: number; v: number }[] = [];
+  for (let t = 0; t < PASOS_ANGULO; t++) {
+    const fila = t * NR;
+    for (let r = 1; r < NR - 1; r++) {
+      const v = acc[fila + r];
+      if (v < minVotos) continue;
+      let esMax = true;
+      for (let dt = -1; dt <= 1 && esMax; dt++) {
+        const tt = t + dt;
+        if (tt < 0 || tt >= PASOS_ANGULO) continue;
+        for (let dr = -1; dr <= 1; dr++) {
+          if ((dt || dr) && acc[tt * NR + r + dr] > v) {
+            esMax = false;
+            break;
+          }
+        }
+      }
+      if (esMax) picos.push({ t, r: r - D, v });
+    }
+  }
+  picos.sort((a, c) => c.v - a.v);
+  const rectas: RectaHough[] = [];
+  // Cuántas rectas hay ya en cada franja de 6° de dirección: los renglones de texto, las vetas o los
+  // cuadros de un mantel dan muchas rectas paralelas, y no pueden tapar a los otros lados de la hoja.
+  const porDireccion = new Uint8Array(30);
+  for (const pk of picos) {
+    if (rectas.length >= MAX_RECTAS) break;
+    const franja = Math.floor(((pk.t + 3) % PASOS_ANGULO) / 6);
+    if (porDireccion[franja] >= MAX_POR_DIRECCION) continue;
+    const theta = (pk.t * Math.PI) / PASOS_ANGULO;
+    const repetida = rectas.some((r) => {
+      let dth = Math.abs(r.theta - theta);
+      let rho = pk.r;
+      if (dth > Math.PI / 2) {
+        dth = Math.PI - dth;
+        rho = -rho; // la misma recta vista desde el otro extremo del rango de ángulos
+      }
+      const rr = r.recta.px * Math.cos(r.theta) + r.recta.py * Math.sin(r.theta);
+      return dth < (4 * Math.PI) / 180 && Math.abs(rr - rho) < 0.02 * D;
+    });
+    if (repetida) continue;
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    rectas.push({ recta: { px: pk.r * c, py: pk.r * s, dx: -s, dy: c }, marco: false, theta });
+    porDireccion[franja]++;
+    informe?.push({ grados: pk.t, rho: pk.r, votos: Math.round(pk.v) });
+  }
+  rectas.push(
+    { recta: { px: 0, py: 0, dx: 0, dy: 1 }, marco: true, theta: 0 },
+    { recta: { px: w, py: 0, dx: 0, dy: 1 }, marco: true, theta: 0 },
+    { recta: { px: 0, py: 0, dx: 1, dy: 0 }, marco: true, theta: Math.PI / 2 },
+    { recta: { px: 0, py: h, dx: 1, dy: 0 }, marco: true, theta: Math.PI / 2 },
+  );
+
+  // Pares de lados opuestos: casi paralelos y sin cruzarse cerca de la foto.
+  const pares: { a: number; b: number; dir: number }[] = [];
+  const holgura = 0.15;
+  for (let i = 0; i < rectas.length; i++) {
+    for (let j = i + 1; j < rectas.length; j++) {
+      if (rectas[i].marco && rectas[j].marco) continue;
+      let dth = Math.abs(rectas[i].theta - rectas[j].theta);
+      if (dth > Math.PI / 2) dth = Math.PI - dth;
+      if (dth > (40 * Math.PI) / 180) continue;
+      const c = cruce(rectas[i].recta, rectas[j].recta, 0);
+      if (c && c.x > -holgura * w && c.x < (1 + holgura) * w && c.y > -holgura * h && c.y < (1 + holgura) * h) continue;
+      const s2 = Math.sin(2 * rectas[i].theta) + Math.sin(2 * rectas[j].theta);
+      const c2 = Math.cos(2 * rectas[i].theta) + Math.cos(2 * rectas[j].theta);
+      pares.push({ a: i, b: j, dir: 0.5 * Math.atan2(s2, c2) });
+    }
+  }
+
+  const out: Candidato[] = [];
+  const margen = 0.03;
+  for (let i = 0; i < pares.length && out.length < 3000; i++) {
+    for (let j = i + 1; j < pares.length; j++) {
+      const A = pares[i];
+      const B = pares[j];
+      if (A.a === B.a || A.a === B.b || A.b === B.a || A.b === B.b) continue;
+      const marcos = +rectas[A.a].marco + +rectas[A.b].marco + +rectas[B.a].marco + +rectas[B.b].marco;
+      if (marcos > 1) continue;
+      let ddir = Math.abs(A.dir - B.dir) % Math.PI;
+      if (ddir > Math.PI / 2) ddir = Math.PI - ddir;
+      if (ddir < Math.PI / 4) continue;
+      // Recorrido: A.a → B.b → A.b → B.a (cada esquina es el cruce de dos lados vecinos).
+      const lados = [rectas[A.a], rectas[B.b], rectas[A.b], rectas[B.a]];
+      const q: Punto[] = [];
+      for (let k = 0; k < 4; k++) {
+        const c = cruce(lados[(k + 3) % 4].recta, lados[k].recta);
+        if (!c || c.x < -margen * w || c.x > (1 + margen) * w || c.y < -margen * h || c.y > (1 + margen) * h) break;
+        q.push(c);
+      }
+      if (q.length < 4) continue;
+      // Sentido horario y empezando arriba a la izquierda, con cada lado detrás de su recta.
+      let p = q;
+      let l = lados;
+      if (areaConSigno(q) < 0) {
+        p = [q[0], q[3], q[2], q[1]];
+        l = [lados[3], lados[2], lados[1], lados[0]];
+      }
+      const inicio = rotacionOrdenada(p);
+      const qo = [0, 1, 2, 3].map((k) => p[(k + inicio) % 4]);
+      // La esquina p[k] es el cruce de l[k−1] con l[k], así que el lado de p[k] a p[k+1] está sobre l[k].
+      const lo = [0, 1, 2, 3].map((k) => l[(k + inicio) % 4]);
+      if (!formaPlausible(qo, w, h)) continue;
+      out.push({ q: qo, rectas: lo.map((r) => ({ recta: r.recta, marco: r.marco })) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Afina cada lado con los puntos de borde que tiene cerca y que miran hacia afuera del lado (mínimos
+ * cuadrados totales en dos pasadas), y recalcula las esquinas. Los lados de marco no se mueven.
+ */
+function refinarConBordes(q: Punto[], lados: Lado[], b: Bordes, w: number, h: number): Punto[] {
+  const nuevas = lados.map((lado, k) => {
+    if (lado.marco) return lado.recta;
+    const a = q[k];
+    const c = q[(k + 1) % 4];
+    const largo = distancia(a, c);
+    if (largo < 8) return lado.recta;
+    const ux = (c.x - a.x) / largo;
+    const uy = (c.y - a.y) / largo;
+    let recta = lado.recta;
+    for (const tol of [3, 1.5]) {
+      const nx = -recta.dy;
+      const ny = recta.dx;
+      let cnt = 0;
+      let sx = 0;
+      let sy = 0;
+      let sxx = 0;
+      let sxy = 0;
+      let syy = 0;
+      for (let i = 0; i < b.n; i++) {
+        const x = b.xs[i];
+        const y = b.ys[i];
+        const t = (x - a.x) * ux + (y - a.y) * uy;
+        if (t < 0.06 * largo || t > 0.94 * largo) continue;
+        const d = (x - recta.px) * nx + (y - recta.py) * ny;
+        if (d > tol || d < -tol) continue;
+        if (Math.abs(b.nx[i] * nx + b.ny[i] * ny) < 0.92) continue;
+        cnt++;
+        sx += x;
+        sy += y;
+        sxx += x * x;
+        sxy += x * y;
+        syy += y * y;
+      }
+      if (cnt < 10) break;
+      const mx = sx / cnt;
+      const my = sy / cnt;
+      const ang = 0.5 * Math.atan2(2 * (sxy / cnt - mx * my), sxx / cnt - mx * mx - (syy / cnt - my * my));
+      let dx = Math.cos(ang);
+      let dy = Math.sin(ang);
+      if (dx * recta.dx + dy * recta.dy < 0) {
+        dx = -dx;
+        dy = -dy;
+      }
+      if (dx * recta.dx + dy * recta.dy < 0.995) break;
+      recta = { px: mx, py: my, dx, dy };
+    }
+    return recta;
+  });
+  const out = q.map((p, k) => {
+    const c = cruce(nuevas[(k + 3) % 4], nuevas[k]);
+    return c && distancia(c, p) < 0.03 * Math.hypot(w, h) ? c : p;
+  });
+  return out.map((p) => ({ x: Math.min(w, Math.max(0, p.x)), y: Math.min(h, Math.max(0, p.y)) }));
+}
+
+// ───────────────────────────── puntaje ─────────────────────────────
+
+interface Medida {
+  gris: Uint8Array;
+  croma: Uint8Array;
+  w: number;
+  h: number;
+  /** Distancia (en píxeles de trabajo) a la que se mira adentro y afuera de cada lado. */
+  d: number;
+  /** Salto mínimo de gris y de croma que cuenta como borde. */
+  umbralGris: number;
+  umbralCroma: number;
+}
+
+/** Mide el ruido de la foto (mediana de la diferencia entre puntos a distancia d) y fija los umbrales. */
+function prepararPuntaje(gris: Uint8Array, croma: Uint8Array, w: number, h: number): Medida {
+  const d = Math.max(2, Math.round(Math.min(w, h) / 90));
+  const hg = new Uint32Array(256);
+  const hc = new Uint32Array(256);
+  let total = 0;
+  for (let y = 0; y + d < h; y += 2) {
+    for (let x = 0; x + d < w; x += 2) {
+      const p = y * w + x;
+      hg[Math.abs(gris[p + d] - gris[p])]++;
+      hg[Math.abs(gris[p + d * w] - gris[p])]++;
+      hc[Math.abs(croma[p + d] - croma[p])]++;
+      hc[Math.abs(croma[p + d * w] - croma[p])]++;
+      total += 2;
+    }
+  }
+  const mediana = (hist: Uint32Array) => {
+    let a = 0;
+    let v = 0;
+    while (v < 255 && a + hist[v] < total / 2) a += hist[v++];
+    return v;
+  };
+  return { gris, croma, w, h, d, umbralGris: Math.max(6, 3 * mediana(hg)), umbralCroma: Math.max(8, 3 * mediana(hc)) };
+}
+
+/**
+ * Qué tan firme es el borde de cada lado: se recorre el tramo central del lado y en cada punto se
+ * compara lo que hay un poco afuera con lo que hay un poco adentro. Cuenta como borde si el gris o
+ * el croma saltan más que el umbral, siempre en el mismo sentido a lo largo de ese lado (el papel
+ * puede ser más claro o más oscuro que la mesa, pero no las dos cosas en un mismo borde).
+ *
+ * Devuelve el promedio de esa fracción en los lados que no son el marco de la foto, o 0 si algún
+ * lado casi no tiene borde o si quedan menos de 3 lados de verdad.
+ */
+function puntuar(q: Punto[], lados: Lado[] | null, m: Medida): number {
+  const { w, h } = m;
+  const cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4;
+  const cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4;
+  const marco = [0, 1, 2, 3].map((k) => !!lados?.[k].marco || enElMarco(q[k], q[(k + 1) % 4], w, h));
+  let suma = 0;
+  let reales = 0;
+  let minimo = 1;
+  for (let k = 0; k < 4; k++) {
+    if (marco[k]) continue;
+    const a = q[k];
+    const b = q[(k + 1) % 4];
+    const largo = distancia(a, b);
+    if (largo < 4) return 0;
+    const cobertura = coberturaDeTramo(a, b, cx, cy, 0.1 * largo, 0.9 * largo, m);
+    // El borde tiene que llegar hasta cada esquina: si no, es un borde de la hoja estirado más allá
+    // de su esquina hasta otra recta (una veta de la mesa, la hoja de abajo). Junto a una esquina de
+    // verdad se mira un poco antes de la punta, porque la cédula la tiene redondeada; si la hoja se
+    // sale del cuadro por el lado vecino, el borde tiene que llegar hasta el marco mismo.
+    const punta = Math.max(3 * m.d, 0.06 * largo);
+    // Junto al marco es una condición; junto a una esquina de verdad, solo pesa en el puntaje, porque
+    // el borde puede perderse cerca de la punta sin que la hoja esté mal (encima de otra hoja blanca).
+    const marcoIni = marco[(k + 3) % 4];
+    const marcoFin = marco[(k + 1) % 4];
+    const ini = marcoIni ? coberturaDeTramo(a, b, cx, cy, 0, punta, m) : coberturaDeTramo(a, b, cx, cy, 0.04 * largo, 0.04 * largo + punta, m);
+    const fin = marcoFin ? coberturaDeTramo(a, b, cx, cy, largo - punta, largo, m) : coberturaDeTramo(a, b, cx, cy, 0.96 * largo - punta, 0.96 * largo, m);
+    if ((marcoIni && ini < 0.6) || (marcoFin && fin < 0.6)) return 0; // NaN (tramo fuera de la foto) pasa
+    if (Number.isNaN(cobertura)) continue;
+    const puntas = (Number.isNaN(ini) ? cobertura : ini) + (Number.isNaN(fin) ? cobertura : fin);
+    suma += 0.7 * cobertura + 0.15 * puntas;
+    reales++;
+    minimo = Math.min(minimo, cobertura);
+  }
+  if (reales < 3 || minimo < 0.4) return 0;
+  return suma / reales;
+}
+
+/**
+ * Fracción del tramo [desde, hasta] del lado a→b (medido desde a) donde hay borde: el gris o el croma
+ * saltan más que el umbral entre un punto un poco afuera y otro un poco adentro, siempre en el mismo
+ * sentido. (cx, cy) es un punto interior del cuadrilátero, para saber hacia dónde queda afuera.
+ */
+function coberturaDeTramo(a: Punto, b: Punto, cx: number, cy: number, desde: number, hasta: number, m: Medida): number {
+  const { gris, croma, w, h, d, umbralGris: tg, umbralCroma: tc } = m;
+  const largo = distancia(a, b);
+  const ux = (b.x - a.x) / largo;
+  const uy = (b.y - a.y) / largo;
+  let nx = -uy;
+  let ny = ux;
+  if ((cx - a.x) * nx + (cy - a.y) * ny > 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const N = Math.max(6, Math.min(64, Math.round((hasta - desde) / 3)));
+  const cuenta = [0, 0, 0, 0];
+  let visibles = 0;
+  for (let s = 0; s < N; s++) {
+    const t = desde + ((hasta - desde) * (s + 0.5)) / N;
+    const px = a.x + ux * t;
+    const py = a.y + uy * t;
+    const xi = Math.floor(px - nx * d);
+    const yi = Math.floor(py - ny * d);
+    const xo = Math.floor(px + nx * d);
+    const yo = Math.floor(py + ny * d);
+    if (xi < 0 || yi < 0 || xo < 0 || yo < 0 || xi >= w || xo >= w || yi >= h || yo >= h) continue;
+    visibles++;
+    const pi = yi * w + xi;
+    const po = yo * w + xo;
+    const dg = gris[po] - gris[pi];
+    const dc = croma[po] - croma[pi];
+    // Cada canal dice +1, −1 o nada. El punto apoya un sentido (gris, croma) si algún canal coincide
+    // y ninguno lo contradice: en un mantel de cuadros el borde entre un cuadro rojo y uno blanco
+    // cambia de sentido a cada cuadro y no apoya ninguno de forma pareja.
+    const sg = dg >= tg ? 1 : dg <= -tg ? -1 : 0;
+    const sc = dc >= tc ? 1 : dc <= -tc ? -1 : 0;
+    if (sg === 0 && sc === 0) continue;
+    if (sg >= 0 && sc >= 0) cuenta[0]++;
+    if (sg >= 0 && sc <= 0) cuenta[1]++;
+    if (sg <= 0 && sc >= 0) cuenta[2]++;
+    if (sg <= 0 && sc <= 0) cuenta[3]++;
+  }
+  // Lo que cae fuera de la foto no se puede ver: se juzga con lo visible, pero si casi nada se ve
+  // (un tramo junto al marco), el tramo no cuenta ni a favor ni en contra.
+  if (visibles < 0.3 * N) return NaN;
+  return Math.max(cuenta[0], cuenta[1], cuenta[2], cuenta[3]) / Math.max(visibles, 0.5 * N);
+}
+
+/** Un lado está en el marco si sus dos puntas quedan pegadas al mismo borde de la foto. */
+function enElMarco(a: Punto, b: Punto, w: number, h: number): boolean {
+  const e = 1.5;
+  return (a.x <= e && b.x <= e) || (a.x >= w - e && b.x >= w - e) || (a.y <= e && b.y <= e) || (a.y >= h - e && b.y >= h - e);
 }
 
 /** Esquinas por defecto cuando no se detecta nada: todo el cuadro con un margen del 5 % del lado corto. */
@@ -1139,4 +1731,71 @@ export function rotar(img: Imagen, grados: 0 | 90 | 180 | 270): ImagenNueva {
     }
   }
   return out;
+}
+
+/**
+ * Cuánto girar (en sentido horario) una foto que la cámara entregó acostada para que quede como
+ * `cuadro`, el cuadro del video que se ve de pie. No se adivina por el modelo del celular: se
+ * comparan las dos opciones con el cuadro en una cuadrícula de grises y gana la que más se parece.
+ * Sirve aunque la foto abarque un poco más o menos que el video.
+ */
+export function giroQueCoincide(foto: Imagen, cuadro: Imagen): 90 | 270 {
+  validar(foto);
+  validar(cuadro);
+  const N = 24;
+  const ref = cuadricula(cuadro, N);
+  const g = cuadricula(foto, N);
+  // Con 90° horario, la celda (i, j) del resultado viene de la fila N−1−i, columna j del original;
+  // con 270°, de la fila i, columna N−1−j.
+  const a90 = new Float32Array(N * N);
+  const a270 = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      a90[j * N + i] = g[(N - 1 - i) * N + j];
+      a270[j * N + i] = g[i * N + (N - 1 - j)];
+    }
+  }
+  return correlacion(a90, ref) >= correlacion(a270, ref) ? 90 : 270;
+}
+
+/** Promedio de gris en una cuadrícula de n × n celdas (con un paso para no leer todos los píxeles). */
+function cuadricula(img: Imagen, n: number): Float32Array {
+  const { width: w, height: h, data } = img;
+  const suma = new Float32Array(n * n);
+  const cuenta = new Uint32Array(n * n);
+  const paso = Math.max(1, Math.floor(Math.min(w, h) / (n * 8)));
+  for (let y = 0; y < h; y += paso) {
+    const fila = Math.min(n - 1, Math.floor((y * n) / h)) * n;
+    for (let x = 0; x < w; x += paso) {
+      const i = (y * w + x) * 4;
+      const k = fila + Math.min(n - 1, Math.floor((x * n) / w));
+      suma[k] += data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+      cuenta[k]++;
+    }
+  }
+  for (let k = 0; k < suma.length; k++) suma[k] /= Math.max(1, cuenta[k]);
+  return suma;
+}
+
+function correlacion(a: Float32Array, b: Float32Array): number {
+  const n = a.length;
+  let ma = 0;
+  let mb = 0;
+  for (let k = 0; k < n; k++) {
+    ma += a[k];
+    mb += b[k];
+  }
+  ma /= n;
+  mb /= n;
+  let ab = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let k = 0; k < n; k++) {
+    const da = a[k] - ma;
+    const db = b[k] - mb;
+    ab += da * db;
+    aa += da * da;
+    bb += db * db;
+  }
+  return ab / Math.sqrt(aa * bb || 1);
 }

@@ -4,182 +4,14 @@ import {
   detectarEsquinas,
   enderezar,
   esquinasPorDefecto,
+  giroQueCoincide,
   rotar,
   tamanoEnderezado,
   type Imagen,
   type Punto,
 } from '../src/escaner/procesar';
-
-// ───────────────────────── utilidades para armar imágenes sintéticas ─────────────────────────
-
-type RGB = [number, number, number];
-
-/** Generador pseudoaleatorio con semilla (mulberry32): las pruebas dan siempre lo mismo. */
-function azar(semilla: number): () => number {
-  let a = semilla >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function imagenLisa(w: number, h: number, c: RGB): Imagen {
-  const data = new Uint8ClampedArray(w * h * 4);
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = c[0];
-    data[i + 1] = c[1];
-    data[i + 2] = c[2];
-    data[i + 3] = 255;
-  }
-  return { width: w, height: h, data };
-}
-
-/** Pinta cada píxel con `f`; `c` trae el color actual y se reutiliza para no crear un arreglo por píxel. */
-function pintar(img: Imagen, f: (x: number, y: number, c: RGB) => void): void {
-  const c: RGB = [0, 0, 0];
-  const d = img.data;
-  for (let y = 0, i = 0; y < img.height; y++) {
-    for (let x = 0; x < img.width; x++, i += 4) {
-      c[0] = d[i];
-      c[1] = d[i + 1];
-      c[2] = d[i + 2];
-      f(x, y, c);
-      d[i] = c[0];
-      d[i + 1] = c[1];
-      d[i + 2] = c[2];
-      d[i + 3] = 255;
-    }
-  }
-}
-
-/**
- * Homografía del cuadrado unidad al cuadrilátero resolviendo el sistema 8×8 a mano (independiente
- * de la implementación del módulo, para que la prueba la verifique de verdad). Matriz 3×3 por filas.
- */
-function homografia(q: Punto[]): number[] {
-  const unidad = [
-    [0, 0],
-    [1, 0],
-    [1, 1],
-    [0, 1],
-  ];
-  const A: number[][] = [];
-  for (let i = 0; i < 4; i++) {
-    const [u, v] = unidad[i];
-    const { x, y } = q[i];
-    A.push([u, v, 1, 0, 0, 0, -u * x, -v * x, x]);
-    A.push([0, 0, 0, u, v, 1, -u * y, -v * y, y]);
-  }
-  for (let col = 0; col < 8; col++) {
-    let piv = col;
-    for (let r = col + 1; r < 8; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
-    [A[col], A[piv]] = [A[piv], A[col]];
-    for (let r = 0; r < 8; r++) {
-      if (r === col) continue;
-      const f = A[r][col] / A[col][col];
-      for (let k = col; k < 9; k++) A[r][k] -= f * A[col][k];
-    }
-  }
-  return [...A.map((fila, i) => fila[8] / fila[i]), 1];
-}
-
-function invertir(m: number[]): number[] {
-  const [a, b, c, d, e, f, g, h, i] = m;
-  const A = e * i - f * h;
-  const B = -(d * i - f * g);
-  const C = d * h - e * g;
-  const det = a * A + b * B + c * C;
-  return [A, -(b * i - c * h), b * f - c * e, B, a * i - c * g, -(a * f - c * d), C, -(a * h - b * g), a * e - b * d].map((v) => v / det);
-}
-
-/** Pinta el contenido de una página (coordenadas u, v ∈ [0, 1)) dentro del cuadrilátero, con perspectiva. */
-function pintarPagina(img: Imagen, q: Punto[], f: (u: number, v: number, c: RGB) => void): void {
-  const inv = invertir(homografia(q));
-  const x0 = Math.max(0, Math.floor(Math.min(...q.map((p) => p.x))));
-  const x1 = Math.min(img.width - 1, Math.ceil(Math.max(...q.map((p) => p.x))));
-  const y0 = Math.max(0, Math.floor(Math.min(...q.map((p) => p.y))));
-  const y1 = Math.min(img.height - 1, Math.ceil(Math.max(...q.map((p) => p.y))));
-  const c: RGB = [0, 0, 0];
-  const d = img.data;
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      const z = inv[6] * px + inv[7] * py + inv[8];
-      const u = (inv[0] * px + inv[1] * py + inv[2]) / z;
-      const v = (inv[3] * px + inv[4] * py + inv[5]) / z;
-      if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
-      const i = (y * img.width + x) * 4;
-      c[0] = d[i];
-      c[1] = d[i + 1];
-      c[2] = d[i + 2];
-      f(u, v, c);
-      d[i] = c[0];
-      d[i + 1] = c[1];
-      d[i + 2] = c[2];
-    }
-  }
-}
-
-/** Rectángulo centrado, con el borde de arriba más angosto (perspectiva) y girado en sentido horario. */
-function cuadrilatero(cx: number, cy: number, ancho: number, alto: number, grados: number, estrechar: number): Punto[] {
-  const a = ancho / 2;
-  const b = alto / 2;
-  const base = [
-    { x: -a * (1 - estrechar), y: -b },
-    { x: a * (1 - estrechar), y: -b },
-    { x: a, y: b },
-    { x: -a, y: b },
-  ];
-  const t = (grados * Math.PI) / 180;
-  const cos = Math.cos(t);
-  const sin = Math.sin(t);
-  return base.map((p) => ({ x: cx + p.x * cos - p.y * sin, y: cy + p.x * sin + p.y * cos }));
-}
-
-/** Mesa oscura con veta, degradado y ruido. */
-function mesa(img: Imagen, base: RGB, semilla: number, ruido = 14): void {
-  const r = azar(semilla);
-  pintar(img, (x, y, c) => {
-    const veta = 8 * Math.sin(x * 0.02 + Math.sin(y * 0.005) * 3);
-    const degradado = 1 - 0.25 * (y / img.height);
-    const n = (r() - 0.5) * ruido;
-    c[0] = (base[0] + veta) * degradado + n;
-    c[1] = (base[1] + veta * 0.7) * degradado + n;
-    c[2] = (base[2] + veta * 0.5) * degradado + n;
-  });
-}
-
-interface OpcionesHoja {
-  papel?: RGB;
-  /** Fracción de luz que se pierde de izquierda a derecha de la hoja. */
-  sombra?: number;
-  /** Renglones que llegan hasta el borde derecho de la hoja. */
-  textoAlBorde?: boolean;
-  /** Separación de los renglones (en fracción del alto de la hoja). */
-  interlineado?: number;
-}
-
-/** Hoja con renglones de "texto" oscuro y un bloque de foto. */
-function hoja(opc: OpcionesHoja = {}): (u: number, v: number, c: RGB) => void {
-  const papel = opc.papel ?? [238, 235, 228];
-  const sombra = opc.sombra ?? 0;
-  const paso = opc.interlineado ?? 0.035;
-  const fin = opc.textoAlBorde ? 1.01 : 0.92;
-  return (u, v, c) => {
-    const luz = 1 - sombra * u;
-    let color: RGB = papel;
-    const enRenglon = v > 0.08 && v < 0.92 && ((v - 0.08) / paso) % 1 < 0.34;
-    if (enRenglon && u > 0.08 && u < fin) color = [30, 30, 36];
-    if (u > 0.55 && u < 0.88 && v > 0.1 && v < 0.3) color = [70, 80, 100];
-    c[0] = color[0] * luz;
-    c[1] = color[1] * luz;
-    c[2] = color[2] * luz;
-  };
-}
+import { ESCENAS } from './escenas';
+import { azar, cuadrilatero, hoja, imagenLisa, mesa, pintar, pintarPagina, type RGB } from './sinteticas';
 
 function erroresEsquinas(det: Punto[] | null, verdad: Punto[]): number[] {
   expect(det).not.toBeNull();
@@ -602,4 +434,22 @@ describe('rotar', () => {
     for (let k = 0; k < 4; k++) r = rotar(r, 90);
     expect(Array.from(r.data)).toEqual(Array.from(img.data));
   });
+});
+
+describe('giroQueCoincide', () => {
+  /** Recorta franjas arriba y abajo: el video suele abarcar menos que la foto (16:9 contra 4:3). */
+  function recortarAlto(img: Imagen, fraccion: number): Imagen {
+    const quitar = Math.round(img.height * fraccion);
+    const h = img.height - 2 * quitar;
+    return { width: img.width, height: h, data: img.data.slice(quitar * img.width * 4, (quitar + h) * img.width * 4) };
+  }
+
+  for (const e of ESCENAS.filter((_, k) => k % 4 === 0)) {
+    it(`endereza la foto acostada hacia el lado correcto: ${e.nombre}`, () => {
+      const { img } = e.armar();
+      const cuadro = recortarAlto(img, 0.08);
+      expect(giroQueCoincide(rotar(img, 270), cuadro)).toBe(90);
+      expect(giroQueCoincide(rotar(img, 90), cuadro)).toBe(270);
+    });
+  }
 });
