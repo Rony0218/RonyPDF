@@ -16,6 +16,12 @@
 </p>
 
 <p align="center">
+  <b>¿En el celular?</b> Abre <a href="https://pdf.ronyguerrero.com"><b>pdf.ronyguerrero.com</b></a> e instálala desde el navegador:
+  escanea, comprime, censura, firma y une PDF en el mismo teléfono, sin internet y sin subir tus archivos.
+  <a href="#en-el-celular">Cómo funciona</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/Rony0218/RonyPDF/actions/workflows/pruebas.yml"><img src="https://github.com/Rony0218/RonyPDF/actions/workflows/pruebas.yml/badge.svg" alt="Pruebas"></a>
   <a href="https://github.com/Rony0218/RonyPDF/releases/latest"><img src="https://img.shields.io/github/v/release/Rony0218/RonyPDF?label=descargar&color=D63A3A" alt="Descargar"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-AGPL--3.0-1F2937" alt="Licencia AGPL-3.0"></a>
@@ -48,6 +54,26 @@ No se instala: se descarga, se extrae y se abre. Funciona sin internet y tus arc
 
 ¿Algo no funcionó? [Cuéntamelo aquí](https://github.com/Rony0218/RonyPDF/issues/new) (se necesita una cuenta de
 GitHub, que es gratis).
+
+## En el celular
+
+**[pdf.ronyguerrero.com](https://pdf.ronyguerrero.com)** es RonyPDF para Android y iPhone: una app web que se
+instala desde el navegador, sin tienda de apps y gratis.
+
+- **Android:** ábrela en Chrome → menú **⋮** → **«Instalar app»**. Queda con su ícono y aparece en el menú
+  **Compartir**: un PDF que te llega por WhatsApp o Gmail se manda directo a RonyPDF.
+- **iPhone:** ábrela en Safari → **Compartir** → **«Agregar a inicio»**. Funciona igual, pero Apple no deja que
+  aparezca en el menú Compartir.
+
+Trae **escanear con la cámara** (endereza la hoja y limpia el fondo; modo cédula con frente y respaldo a tamaño
+real), **comprimir** para WhatsApp, correo o impresión, **censurar** cédulas, NIT, celulares, correos y cuentas,
+**firmar** con el dedo, **unir** PDF y fotos, **organizar** páginas, **proteger y quitar contraseña**, y **ver y
+buscar**.
+
+**Tus archivos no salen del teléfono.** La primera vez el celular descarga la app (unos 11 MB) y la guarda; desde
+ahí abre y trabaja sin internet. Todo el trabajo con los PDF lo hace MuPDF dentro del navegador del celular: no hay
+servidor que reciba archivos, ni cuentas, ni estadísticas. Los recientes y tu firma quedan guardados solo en ese
+celular, y se borran desde «Archivos» o al desinstalar la app. El código está en [`movil/`](movil/).
 
 > **In English:** RonyPDF is a free, portable PDF toolkit for Windows (Spanish UI): view and edit (text selection,
 > bookmarks, two-page view, full screen and night mode), comment with your own name and your own stamps (standard
@@ -315,6 +341,12 @@ ejemplo en un *issue* del repositorio.
   en discos mecánicos y deja basura si la app se cierra mal. Al publicar una etiqueta `vX.Y.Z`, GitHub Actions
   compila el zip y lo adjunta a la versión con sus sumas SHA-256 y una atestación de procedencia.
 
+- **App del celular** (`movil/`): TypeScript sin frameworks y Vite, con **[MuPDF.js](https://mupdf.readthedocs.io/en/latest/mupdf-js.html)**
+  (MuPDF compilado a WebAssembly) en un Web Worker para que la pantalla no se congele. Un *service worker* guarda la
+  app en el teléfono para usarla sin internet y recibe los archivos del menú Compartir de Android. El escáner
+  (detección de bordes, enderezado y filtros) está escrito a mano sobre los píxeles, sin OpenCV. 192 pruebas con
+  vitest, y GitHub Actions las corre, construye la app y la publica en GitHub Pages en cada cambio de `movil/`.
+
 Unas 46.500 líneas de Python en `ronypdf/` y 12.500 de pruebas.
 
 ## Proceso de diseño
@@ -416,6 +448,7 @@ scripts/          compilación, íconos, documentos de ejemplo, capturas y prueb
 tests/            pruebas de la lógica PDF, de cada herramienta y de la interfaz
 docs/             capturas, íconos de este README y proceso de diseño
 video/            video de presentación hecho con código (HTML animado → MP4)
+movil/            app para el celular (web instalable con MuPDF.js), publicada en pdf.ronyguerrero.com
 ```
 
 ## Licencia
