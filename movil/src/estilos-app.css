@@ -106,3 +106,12 @@ body { position: fixed; inset: 0; }
 /* aviso de licencia al pie del inicio */
 .codigo { margin: 4px 0 0; text-align: center; font-size: 12px; color: var(--ink-3, #6b7280); }
 .codigo a { color: inherit; text-decoration: underline; }
+
+/* Archivos: borrar un reciente o todo lo guardado */
+.fila-rec { position: relative; }
+.fila-rec .fila-acc { padding-right: 56px; }
+.quitar-rec { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--ink-3); }
+.quitar-rec:hover, .quitar-rec:focus-visible { background: var(--danger-tint); color: var(--danger); }
+.quitar-rec .i { width: 18px; height: 18px; }
+.borrar-todo { display: block; margin: 4px auto 0; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; color: var(--ink-2); text-decoration: underline; }
+.borrar-todo.confirmar { background: var(--danger-tint); color: var(--danger); text-decoration: none; font-weight: 600; }

@@ -5,12 +5,13 @@ import {
   abrirArchivo, alMostrar, archivosValidos, atras, elegirPdfY, estado, iniciarListo, ir, pintarArchivoActual,
   pintarRecientes, recibirEntrantes, volverAlInicio, type Herramienta,
 } from './app';
+import * as almacen from './almacen';
 import { precalentar } from './motor/cliente';
 import { iniciarClave } from './pantallas/clave';
 import { iniciarComprimir } from './pantallas/comprimir';
 import { iniciarCensurar } from './pantallas/censurar';
 import { empezarEscaneo, iniciarEscanear } from './pantallas/escanear';
-import { iniciarFirmar } from './pantallas/firmar';
+import { iniciarFirmar, olvidarFirma } from './pantallas/firmar';
 import { iniciarOrganizar } from './pantallas/organizar';
 import { agregarFotos, iniciarImagenes, iniciarUnir, prepararUnir, unirArchivos, vaciarFotos } from './pantallas/unir';
 import { iniciarVer } from './pantallas/ver';
@@ -70,8 +71,35 @@ q.addEventListener('input', () => {
 // ---------------------------------------------------------------------------
 
 alMostrar('inicio', { entrar: () => void pintarRecientes() });
-alMostrar('archivos', { entrar: () => void pintarRecientes() });
 segmentado($('#seg-ver'), 'ver', () => void pintarRecientes());
+
+// «Borrar todo lo guardado»: el primer toque pide confirmar; el segundo, dentro de 5 s, borra.
+const borrarTodo = $<HTMLButtonElement>('#borrar-todo');
+const textoBorrarTodo = borrarTodo.textContent ?? '';
+let esperaBorrarTodo = 0;
+function desarmarBorrarTodo(): void {
+  clearTimeout(esperaBorrarTodo);
+  borrarTodo.classList.remove('confirmar');
+  borrarTodo.textContent = textoBorrarTodo;
+}
+borrarTodo.addEventListener('click', async () => {
+  if (!borrarTodo.classList.contains('confirmar')) {
+    borrarTodo.classList.add('confirmar');
+    borrarTodo.textContent = 'Toca otra vez para borrar los recientes y tu firma';
+    esperaBorrarTodo = window.setTimeout(desarmarBorrarTodo, 5000);
+    return;
+  }
+  desarmarBorrarTodo();
+  try {
+    for (const r of await almacen.listarRecientes()) await almacen.borrarReciente(r.id);
+    await olvidarFirma();
+    await pintarRecientes();
+    avisar('Listo: no queda ningún archivo ni firma guardados en este celular.');
+  } catch (e) {
+    mostrarError(e);
+  }
+});
+alMostrar('archivos', { entrar: () => void pintarRecientes(), salir: desarmarBorrarTodo });
 let recienRecibido = false;
 alMostrar('acciones', {
   entrar() {

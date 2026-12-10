@@ -123,6 +123,10 @@ export async function leerAjuste<T>(clave: string): Promise<T | undefined> {
   }
 }
 
+export async function borrarAjuste(clave: string): Promise<void> {
+  await req((await almacen('ajustes', 'readwrite')).delete(clave));
+}
+
 export async function guardarAjuste(clave: string, valor: unknown): Promise<void> {
   try {
     await req((await almacen('ajustes', 'readwrite')).put(valor, clave));

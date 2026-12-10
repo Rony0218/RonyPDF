@@ -1,5 +1,5 @@
 import { alMostrar, estado, mostrarListo, pintarArchivoActual } from '../app';
-import { guardarAjuste, leerAjuste } from '../almacen';
+import { borrarAjuste, guardarAjuste, leerAjuste } from '../almacen';
 import { motor } from '../motor/cliente';
 import type { Rect } from '../motor/operaciones';
 import { colocar, crearVisor, puntoEnPagina, type PaginaDibujada, type Visor } from '../pagina';
@@ -34,6 +34,12 @@ async function componer(): Promise<void> {
   }
   const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/png'));
   compuesta = { url: URL.createObjectURL(blob), png: new Uint8Array(await blob.arrayBuffer()), ancho: c.width, alto: c.height };
+}
+
+/** Borra la firma guardada en el celular (desde «Borrar todo lo guardado»). */
+export async function olvidarFirma(): Promise<void> {
+  await borrarAjuste('firma');
+  await cargarFirma(null);
 }
 
 async function cargarFirma(b: Blob | null): Promise<void> {

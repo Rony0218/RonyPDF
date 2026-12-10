@@ -299,10 +299,15 @@ export async function pintarRecientes(): Promise<void> {
   const vis = lista.filter((r) => !soloHechos || r.hecho);
   for (const r of vis) {
     const meta = [cuando(r.fecha), paginasTxt(r.paginas), r.conClave ? 'con clave' : tamano(r.tam)].join(' · ');
-    const b = crear('button', { class: 'fila-acc' }, miniatura(url(r)), crear('span', { class: 'txt' }, crear('b', { textContent: r.nombre }), crear('small', { textContent: meta })), icono('i-chev'));
-    b.lastElementChild!.classList.add('chev');
+    const b = crear('button', { class: 'fila-acc' }, miniatura(url(r)), crear('span', { class: 'txt' }, crear('b', { textContent: r.nombre }), crear('small', { textContent: meta })));
     b.addEventListener('click', () => abrirReciente(r.id).catch(mostrarError));
-    filas.append(b);
+    const quitar = crear('button', { class: 'quitar-rec', ariaLabel: `Borrar «${r.nombre}» de este celular` }, icono('i-papelera'));
+    quitar.addEventListener('click', async () => {
+      await almacen.borrarReciente(r.id);
+      await pintarRecientes();
+      avisar('Borrado de este celular.');
+    });
+    filas.append(crear('div', { class: 'fila-rec' }, b, quitar));
   }
   $('#archivos-vacio').hidden = vis.length > 0;
   $('#archivos-vacio').textContent = soloHechos
