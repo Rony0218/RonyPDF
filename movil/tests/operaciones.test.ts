@@ -296,3 +296,48 @@ describe('censurar', () => {
     expect(r[0].pagina).toBe(0);
   });
 });
+
+describe('visor', () => {
+  /** PDF de 3 páginas con índice (capítulo y sección) y enlaces en la primera. */
+  function pdfConIndiceYEnlaces(): Uint8Array {
+    const base = mupdf.PDFDocument.openDocument(pdfDeTexto(['Contenido'], 3), 'application/pdf') as mupdf.PDFDocument;
+    const it = base.outlineIterator();
+    it.insert({ title: 'Capítulo uno', uri: base.formatLinkURI({ type: 'Fit', chapter: 0, page: 1, x: 0, y: 0, width: 0, height: 0, zoom: 0 }), open: true });
+    it.prev();
+    it.down();
+    it.insert({ title: '  Sección   final ', uri: base.formatLinkURI({ type: 'Fit', chapter: 0, page: 2, x: 0, y: 0, width: 0, height: 0, zoom: 0 }), open: true });
+    it.destroy();
+    const p = base.loadPage(0);
+    p.createLink([72, 72, 200, 90], base.formatLinkURI({ type: 'Fit', chapter: 0, page: 2, x: 0, y: 0, width: 0, height: 0, zoom: 0 }));
+    p.createLink([72, 100, 200, 118], 'https://example.org/informe');
+    p.createLink([72, 130, 200, 148], 'javascript:alert(1)');
+    p.destroy();
+    const out = base.saveToBuffer('').asUint8Array().slice();
+    base.destroy();
+    return out;
+  }
+
+  it('lee el índice aplanado con su nivel y página', () => {
+    const doc = op.abrirPdf(pdfConIndiceYEnlaces());
+    expect(op.indice(doc)).toEqual([
+      { titulo: 'Capítulo uno', pagina: 1, nivel: 0 },
+      { titulo: 'Sección final', pagina: 2, nivel: 1 },
+    ]);
+  });
+
+  it('sin índice devuelve una lista vacía', () => {
+    expect(op.indice(op.abrirPdf(pdfDeTexto(['Hola'])))).toEqual([]);
+  });
+
+  it('da los enlaces internos y web, y descarta los peligrosos', () => {
+    const doc = op.abrirPdf(pdfConIndiceYEnlaces());
+    const e = op.enlaces(doc, 0);
+    expect(e.length).toBe(2);
+    const interno = e.find((x) => x.pagina !== undefined)!;
+    expect(interno.pagina).toBe(2);
+    expect(interno.rect[0]).toBeCloseTo(72, 0);
+    expect(interno.rect[2]).toBeCloseTo(200, 0);
+    expect(e.find((x) => x.uri)!.uri).toBe('https://example.org/informe');
+    expect(op.enlaces(doc, 1)).toEqual([]);
+  });
+});

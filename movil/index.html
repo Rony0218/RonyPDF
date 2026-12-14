@@ -37,6 +37,11 @@
   <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17v.4"/></symbol>
   <symbol id="i-lupa" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20"/></symbol>
   <symbol id="i-marco" viewBox="0 0 24 24"><path d="M5 5h14v14H5z" stroke-dasharray="3 2.4"/></symbol>
+  <symbol id="i-puntos" viewBox="0 0 24 24"><path d="M12 6.4a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8zM12 12.9a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8zM12 19.4a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8z" stroke-width="2.2"/></symbol>
+  <symbol id="i-cuadricula" viewBox="0 0 24 24"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"/></symbol>
+  <symbol id="i-luna" viewBox="0 0 24 24"><path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/></symbol>
+  <symbol id="i-reducir" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20M7.8 10.5h5.4"/></symbol>
+  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></symbol>
   <symbol id="i-instalar" viewBox="0 0 24 24"><path d="M12 3v11M8 10l4 4 4-4M6 15v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3"/></symbol>
 </svg>
 
@@ -60,6 +65,7 @@
         <div class="sec-cab"><h3>Herramientas</h3></div>
         <div class="rejilla" id="rejilla">
           <button class="herr cat-convertir" data-herr="escanear" data-k="escanear foto fotos camara scanner digitalizar papel cedula recibo"><span class="az"><svg class="i"><use href="#i-escanear"/></svg></span><b>Escanear</b><small>Fotos a PDF, con bordes rectos</small></button>
+          <button class="herr cat-ver" data-herr="ver" data-k="ver leer abrir buscar palabra visor visualizar zoom acercar indice"><span class="az"><i class="g" style="--g:var(--g-viewer)"></i></span><b>Ver PDF</b><small>Leer con zoom y buscar</small></button>
           <button class="herr cat-optimizar" data-herr="comprimir" data-k="comprimir peso pesa bajar reducir tamano liviano whatsapp correo grande"><span class="az"><i class="g" style="--g:var(--g-compress)"></i></span><b>Comprimir</b><small>Para mandarlo por WhatsApp</small></button>
           <button class="herr cat-seguridad" data-herr="censurar" data-k="censurar tapar ocultar borrar cedula nit celular correo cuenta datos personales privacidad"><span class="az"><i class="g" style="--g:var(--g-redact)"></i></span><b>Censurar datos</b><small>Cédulas, NIT y celulares</small></button>
           <button class="herr cat-ver" data-herr="firmar" data-k="firmar firma rubricar autografo dedo"><span class="az"><i class="g" style="--g:var(--g-signature)"></i></span><b>Firmar</b><small>Con el dedo, sin imprimir</small></button>
@@ -67,7 +73,6 @@
           <button class="herr cat-seguridad" data-herr="proteger" data-k="proteger clave contrasena candado bloquear seguridad"><span class="az"><i class="g" style="--g:var(--g-protect)"></i></span><b>Proteger</b><small>Ponerle clave</small></button>
           <button class="herr cat-organizar" data-herr="organizar" data-k="organizar ordenar girar rotar eliminar quitar paginas"><span class="az"><i class="g" style="--g:var(--g-organize)"></i></span><b>Organizar páginas</b><small>Ordena, gira y quita</small></button>
           <button class="herr cat-seguridad" data-herr="quitar" data-k="quitar clave contrasena desbloquear abrir olvide"><span class="az"><i class="g" style="--g:var(--g-unlock)"></i></span><b>Quitar contraseña</b><small>Si ya sabes la clave</small></button>
-          <button class="herr cat-ver" data-herr="ver" data-k="ver leer abrir buscar palabra visor"><span class="az"><i class="g" style="--g:var(--g-viewer)"></i></span><b>Ver y buscar</b><small>Lee y encuentra palabras</small></button>
           <button class="herr cat-convertir" data-herr="imagenes" data-k="imagen imagenes foto jpg png galeria convertir"><span class="az"><i class="g" style="--g:var(--g-fromimage)"></i></span><b>Imágenes a PDF</b><small>Fotos de la galería</small></button>
         </div>
         <p class="vacio" id="sin-res" hidden>No encontré esa herramienta. Prueba con «unir», «firmar» o «quitar clave».</p>
@@ -100,7 +105,7 @@
       <div class="archivo grande" data-archivo-actual></div>
       <p class="origen" id="acc-origen" hidden><svg class="i"><use href="#i-check"/></svg><span>Recibido desde otra app. Se queda solo en este celular.</span></p>
       <div class="lista" id="acc-lista">
-        <button class="fila-acc cat-ver" data-herr="ver"><span class="az"><i class="g" style="--g:var(--g-viewer)"></i></span><span class="txt"><b>Ver y buscar</b><small>Lee el PDF y encuentra palabras</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+        <button class="fila-acc cat-ver" data-herr="ver"><span class="az"><i class="g" style="--g:var(--g-viewer)"></i></span><span class="txt"><b>Ver PDF</b><small>Léelo con zoom, índice y búsqueda</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
         <button class="fila-acc cat-seguridad" data-herr="censurar"><span class="az"><i class="g" style="--g:var(--g-redact)"></i></span><span class="txt"><b>Censurar datos personales</b><small>Cédulas, NIT, celulares y correos</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
         <button class="fila-acc cat-optimizar" data-herr="comprimir"><span class="az"><i class="g" style="--g:var(--g-compress)"></i></span><span class="txt"><b>Comprimir para enviar</b><small>Que pese menos de 2 MB</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
         <button class="fila-acc cat-ver" data-herr="firmar"><span class="az"><i class="g" style="--g:var(--g-signature)"></i></span><span class="txt"><b>Firmar</b><small>Con el dedo, donde tú digas</small></span><svg class="i chev"><use href="#i-chev"/></svg></button>
@@ -331,16 +336,23 @@
     <div class="accion"><span class="resumen" id="org-resumen"></span><button class="btn-pri" id="btn-organizar" disabled>Guardar</button></div>
   </section>
 
-  <!-- VER Y BUSCAR -->
-  <section class="pant cat-ver" data-p="ver" aria-label="Ver y buscar" hidden>
-    <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><h2 id="ver-titulo">PDF</h2><button class="btn-ico" id="ver-compartir" aria-label="Compartir"><svg class="i"><use href="#i-compartir"/></svg></button></header>
-    <div class="ver-busca">
-      <label class="buscador"><svg class="i"><use href="#i-lupa"/></svg><input id="ver-q" type="search" placeholder="Buscar en el PDF" autocomplete="off" enterkeyhint="search"></label>
-      <span class="ver-cuenta" id="ver-cuenta"></span>
-      <button class="btn-ico" id="ver-ant" aria-label="Anterior" disabled><svg class="i"><use href="#i-arriba"/></svg></button>
-      <button class="btn-ico" id="ver-sig" aria-label="Siguiente" disabled><svg class="i"><use href="#i-abajo"/></svg></button>
+  <!-- VER PDF -->
+  <section class="pant cat-ver" data-p="ver" aria-label="Ver PDF" hidden>
+    <div class="ver-cab" id="ver-cab">
+      <header class="barra"><button class="btn-ico izq" data-atras aria-label="Volver"><svg class="i"><use href="#i-atras"/></svg></button><div class="ver-tit"><h2 id="ver-titulo">PDF</h2><small id="ver-sub"></small></div><button class="btn-ico" id="ver-buscar" aria-label="Buscar en el PDF" aria-expanded="false" aria-controls="ver-busca"><svg class="i"><use href="#i-lupa"/></svg></button><button class="btn-ico" id="ver-mas" aria-label="Más opciones" aria-haspopup="dialog"><svg class="i"><use href="#i-puntos"/></svg></button></header>
+      <div class="ver-busca" id="ver-busca" hidden>
+        <label class="buscador"><svg class="i"><use href="#i-lupa"/></svg><input id="ver-q" type="search" placeholder="Buscar en el PDF" autocomplete="off" enterkeyhint="search" aria-label="Palabra a buscar"></label>
+        <span class="ver-cuenta" id="ver-cuenta" aria-live="polite"></span>
+        <button class="btn-ico" id="ver-ant" aria-label="Resultado anterior" disabled><svg class="i"><use href="#i-arriba"/></svg></button>
+        <button class="btn-ico" id="ver-sig" aria-label="Resultado siguiente" disabled><svg class="i"><use href="#i-abajo"/></svg></button>
+        <button class="btn-ico" id="ver-cerrar-busca" aria-label="Cerrar la búsqueda"><svg class="i"><use href="#i-cerrar"/></svg></button>
+      </div>
     </div>
-    <div class="cuerpo ver-paginas" id="ver-paginas"></div>
+    <div class="ver-paginas" id="ver-paginas" tabindex="-1"><div class="ver-hoja" id="ver-hoja"></div></div>
+    <div class="ver-chip" id="ver-chip">
+      <button id="ver-pag" aria-label="Páginas e índice" aria-haspopup="dialog"><svg class="i"><use href="#i-cuadricula"/></svg><span id="ver-pag-txt">1 / 1</span></button>
+      <button id="ver-ajustar" aria-label="Quitar el zoom" hidden><svg class="i"><use href="#i-reducir"/></svg><span id="ver-zoom-txt">100 %</span></button>
+    </div>
   </section>
 
   <!-- IMÁGENES A PDF -->
@@ -404,6 +416,30 @@
   </div>
 
   <!-- Hoja para pedir la clave de un PDF -->
+  <div class="hoja" id="hoja-paginas" hidden>
+    <div class="panel cat-ver hoja-alta" role="dialog" aria-modal="true" aria-labelledby="hoja-paginas-t">
+      <div class="agarre"></div>
+      <div class="hoja-cab"><h3 id="hoja-paginas-t">Páginas</h3><button class="btn-ico" type="button" data-cerrar-hoja aria-label="Cerrar"><svg class="i"><use href="#i-cerrar"/></svg></button></div>
+      <form class="ir-a" id="form-ir" novalidate><label for="ir-num">Ir a la página</label><div class="entrada"><input id="ir-num" type="number" inputmode="numeric" min="1" step="1" enterkeyhint="go" autocomplete="off"><span class="ext" id="ir-de">de 1</span></div><button class="btn-sec" type="submit">Ir</button></form>
+      <div class="seg" role="group" aria-label="Ver" id="seg-nav" hidden><button type="button" data-nav="minis" aria-pressed="true">Miniaturas</button><button type="button" data-nav="indice" aria-pressed="false">Índice</button></div>
+      <div class="minis" id="ver-minis"></div>
+      <div class="indice" id="ver-indice" hidden></div>
+    </div>
+  </div>
+
+  <div class="hoja" id="hoja-ver-mas" hidden>
+    <div class="panel cat-ver" role="dialog" aria-modal="true" aria-labelledby="hoja-ver-mas-t">
+      <div class="agarre"></div>
+      <div class="hoja-cab"><h3 id="hoja-ver-mas-t">Opciones</h3><button class="btn-ico" type="button" data-cerrar-hoja aria-label="Cerrar"><svg class="i"><use href="#i-cerrar"/></svg></button></div>
+      <button class="fila-sw" role="switch" aria-checked="false" id="sw-noche"><svg class="i"><use href="#i-luna"/></svg><span class="txt"><b>Modo noche</b><small>Páginas oscuras para leer sin encandilarte</small></span><span class="sw"></span></button>
+      <div class="menu-ver">
+        <button class="fila-menu" id="ver-compartir"><svg class="i"><use href="#i-compartir"/></svg><span>Compartir</span></button>
+        <button class="fila-menu" id="ver-guardar"><svg class="i"><use href="#i-guardar"/></svg><span>Guardar en el celular</span></button>
+        <button class="fila-menu" id="ver-otras"><svg class="i"><use href="#i-ajustes"/></svg><span>Firmar, censurar, comprimir…</span><svg class="i chev"><use href="#i-chev"/></svg></button>
+      </div>
+    </div>
+  </div>
+
   <div class="hoja" id="hoja-clave" hidden>
     <form class="panel cat-seguridad" role="dialog" aria-modal="true" aria-labelledby="hoja-clave-t" id="form-clave">
       <div class="agarre"></div>

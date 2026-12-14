@@ -82,6 +82,12 @@ export const metodos = {
   coberturaDeImagen(id: number, pagina: number): number {
     return op.coberturaDeImagen(abierto(id).doc, pagina);
   },
+  indice(id: number): op.EntradaIndice[] {
+    return op.indice(abierto(id).doc);
+  },
+  enlaces(id: number, pagina: number): op.Enlace[] {
+    return op.enlaces(abierto(id).doc, pagina);
+  },
 };
 
 export type Metodos = typeof metodos;

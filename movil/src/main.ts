@@ -14,7 +14,7 @@ import { empezarEscaneo, iniciarEscanear } from './pantallas/escanear';
 import { iniciarFirmar, olvidarFirma } from './pantallas/firmar';
 import { iniciarOrganizar } from './pantallas/organizar';
 import { agregarFotos, iniciarImagenes, iniciarUnir, prepararUnir, unirArchivos, vaciarFotos } from './pantallas/unir';
-import { iniciarVer } from './pantallas/ver';
+import { iniciarVer, olvidarPaginasLeidas } from './pantallas/ver';
 import { $, $$, avisar, conProgreso, elegirArchivos, esImagen, esPdf, mostrarError, segmentado } from './util';
 
 // ---------------------------------------------------------------------------
@@ -93,6 +93,7 @@ borrarTodo.addEventListener('click', async () => {
   try {
     for (const r of await almacen.listarRecientes()) await almacen.borrarReciente(r.id);
     await olvidarFirma();
+    olvidarPaginasLeidas();
     await pintarRecientes();
     avisar('Listo: no queda ningún archivo ni firma guardados en este celular.');
   } catch (e) {

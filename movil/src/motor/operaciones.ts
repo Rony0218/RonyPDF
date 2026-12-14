@@ -829,3 +829,71 @@ export function buscarPalabra(lectura: Lectura, termino: string): { pagina: numb
   });
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Visor: índice y enlaces
+// ---------------------------------------------------------------------------
+
+export interface EntradaIndice {
+  titulo: string;
+  /** página, contando desde 0 */
+  pagina: number;
+  /** 0 = capítulo, 1 = sección…  (máximo 3) */
+  nivel: number;
+}
+
+/** El índice (marcadores) del PDF, aplanado.  Vacío si el PDF no trae. */
+export function indice(doc: mupdf.PDFDocument): EntradaIndice[] {
+  const out: EntradaIndice[] = [];
+  const recorrer = (items: ReturnType<mupdf.PDFDocument['loadOutline']>, nivel: number) => {
+    for (const it of items ?? []) {
+      if (out.length >= 3000) return;
+      const titulo = (it.title ?? '').replace(/\s+/g, ' ').trim();
+      let pagina = it.page ?? -1;
+      if (pagina < 0 && it.uri && !/^[a-z][a-z0-9+.-]*:/i.test(it.uri)) pagina = doc.resolveLink(it.uri);
+      if (titulo && pagina >= 0) out.push({ titulo, pagina, nivel: Math.min(nivel, 3) });
+      if (it.down) recorrer(it.down, nivel + 1);
+    }
+  };
+  recorrer(doc.loadOutline(), 0);
+  return out;
+}
+
+export interface Enlace {
+  /** zona del enlace, en puntos de la página */
+  rect: Rect;
+  /** a otra página del mismo PDF (desde 0) */
+  pagina?: number;
+  /** a una dirección de internet, correo o teléfono */
+  uri?: string;
+}
+
+const URI_SEGURA = /^(https?:\/\/|mailto:|tel:)/i;
+
+/** Los enlaces de la página `i` que se pueden tocar: a otras páginas o a direcciones web seguras. */
+export function enlaces(doc: mupdf.PDFDocument, i: number): Enlace[] {
+  const page = doc.loadPage(i);
+  const out: Enlace[] = [];
+  try {
+    const b = page.getBounds();
+    for (const l of page.getLinks()) {
+      try {
+        const r = l.getBounds();
+        const rect: Rect = [r[0] - b[0], r[1] - b[1], r[2] - b[0], r[3] - b[1]];
+        if (rect[2] - rect[0] < 1 || rect[3] - rect[1] < 1) continue;
+        const uri = l.getURI() ?? '';
+        if (l.isExternal()) {
+          if (URI_SEGURA.test(uri.trim())) out.push({ rect, uri: uri.trim() });
+        } else {
+          const p = doc.resolveLink(l);
+          if (p >= 0 && p < doc.countPages()) out.push({ rect, pagina: p });
+        }
+      } finally {
+        l.destroy();
+      }
+    }
+  } finally {
+    page.destroy();
+  }
+  return out;
+}
